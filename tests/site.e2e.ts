@@ -104,6 +104,19 @@ test('каталог запускает одно демо по наведени�
 
 test.describe('мобильный каталог', () => {
   test.use({ viewport: { width: 360, height: 800 }, hasTouch: true, isMobile: true })
+  test('событие мыши перед касанием не запускает видео на сенсорном экране', async ({ page }) => {
+    await page.goto('/docs/ru/')
+    await page.locator('.demo-games [data-game="ac"]').click()
+    const preview = page.locator('[data-key="dash-vector"] .player')
+    await preview.hover()
+    await expect(preview.locator('video')).not.toHaveAttribute('src', /.+/)
+    await preview.tap()
+    await expect(preview).toHaveClass(/is-playing/)
+    await expect.poll(() => preview.locator('video').evaluate((v: HTMLVideoElement) => v.currentTime)).toBeGreaterThan(0)
+    await preview.tap()
+    await expect(preview.locator('video')).toHaveJSProperty('paused', true)
+  })
+
   test('кнопки видны, видео запускается и останавливается по касанию', async ({ page }) => {
     await page.goto('/docs/index.html')
     const filters = page.locator('.categories button')

@@ -1,6 +1,7 @@
 const search = document.querySelector('#widget-search')
 const count = document.querySelector('#widget-count')
 const empty = document.querySelector('#empty-results')
+const hover = matchMedia('(hover: hover) and (pointer: fine)')
 const reducedMotion = matchMedia('(prefers-reduced-motion: reduce)')
 let active = null
 let attempt = 0
@@ -47,10 +48,10 @@ function player(card) {
   button.disabled = false
   const area = card.classList.contains('widget') ? card : button
   area.addEventListener('pointerenter', (event) => {
-    if (event.pointerType === 'mouse' && !reducedMotion.matches) void play(preview)
+    if (event.pointerType === 'mouse' && hover.matches && !reducedMotion.matches) void play(preview)
   })
   area.addEventListener('pointerleave', (event) => {
-    if (event.pointerType === 'mouse' && active === preview) stop()
+    if (event.pointerType === 'mouse' && hover.matches && active === preview) stop()
   })
   button.addEventListener('click', () => {
     if (active === preview) stop()

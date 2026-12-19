@@ -1,5 +1,6 @@
 import json
 from collections import Counter
+from hashlib import sha256
 from html import escape
 from pathlib import Path
 
@@ -8,6 +9,7 @@ catalog = json.loads((root / 'test-results/site-catalog.json').read_text(encodin
 repository = 'https://github.com/mr-lexus/Ovelair'
 pages = 'https://mr-lexus.github.io/Ovelair/'
 version = json.loads((root / 'package.json').read_text(encoding='utf-8'))['version']
+script_revision = sha256((root / 'docs/catalog.js').read_text(encoding='utf-8').encode()).hexdigest()[:12]
 release = f'{repository}/releases/tag/v{version}'
 download = f'{repository}/releases/download/v{version}/Ovelair_{version.split("-")[0]}_x64-setup.exe'
 showcase = ('dash-apex', 'dash-orbit', 'dash-strada')
@@ -85,7 +87,7 @@ def render(lang):
   <link rel="alternate" hreflang="ru" href="{pages}ru/">
   <link rel="icon" href="{prefix}media/mark.png">
   <link rel="stylesheet" href="{prefix}site.css?v={version}">
-  <script type="module" src="{prefix}catalog.js?v={version}"></script>
+  <script type="module" src="{prefix}catalog.js?v={script_revision}"></script>
 </head>
 <body data-action="{t['animate']}">
   <header id="top"><div class="wrap bar">
