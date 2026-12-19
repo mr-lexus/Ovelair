@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import { vt, translatedError } from './i18n'
-import { computed, onMounted, ref, watch } from 'vue'
+import { computed, onMounted, onBeforeUnmount, ref, watch } from 'vue'
 import {
   start,
   config,
@@ -14,6 +14,8 @@ import {
   action,
   native,
   offlineEditing,
+  turnPage,
+  saveSteeringLog,
 } from './bridge'
 import {
   copy,
@@ -42,8 +44,9 @@ import LayoutControls from './LayoutControls.vue'
 import DesktopSettings from './DesktopSettings.vue'
 import { addWidget, widgetTitle } from './layout-presets'
 import { addons } from './widgets/addons'
-import { widgetByKey } from './widgets/catalog'
-import { demoData } from './widgets/demo'
+import { cockpitPages, isCockpit, nextPage, overviewPage, widgetByKey } from './widgets/catalog'
+import { defaultPageBindings, keyBinding, pageActions } from './page-bindings'
+import { cockpitSample } from './widgets/demo'
 const hud = new URLSearchParams(location.search).get('window') === 'overlay'
 document.documentElement.classList.toggle('hud-window', hud)
 document.documentElement.classList.toggle('desktop-main', native && !hud)
@@ -56,6 +59,17 @@ const tabs = {
 } as const
 const tab = ref<keyof typeof tabs>('overlay')
 const settingsTab = ref<'general' | 'metrics'>('general')
+const steeringPath = ref('')
+const savingSteering = ref(false)
+async function exportSteering() {
+  savingSteering.value = true
+  steeringPath.value = ''
+  try {
+    steeringPath.value = await saveSteeringLog()
+  } finally {
+    savingSteering.value = false
+  }
+}
 const navPaths = {
   overlay: 'M2.5 4.5h15v11h-15zM6 11v2m4-5v5m4-3v3',
   panels: 'M2 15a8.6 8.6 0 1 1 16 0H2zm8-4 4-5M6 9l-1-1m5-2V4m5 7h1M10 10a1 1 0 1 0 .1 0',
@@ -83,9 +97,18 @@ const grid = computed(() =>
 const assistMode = computed(() =>
   hudLayout.value.widgets.length === 1 ? 'combined' : 'split',
 )
-const widgets = computed(() => [
-  ...(hudLayout.value.assistEnabled === false ? [] : hudLayout.value.widgets),
-  ...(hudLayout.value.extras ?? []),
+const cockpit = computed(() => hudLayout.value.extras?.find(w => w.enabled !== false && isCockpit(w.key)))
+const currentPage = computed(() => {
+  const page = nextPage(Number(cockpit.value?.options.page ?? overviewPage), frame.value.pageOffset)
+  return cockpitPages.findIndex(item => item.id === page)
+})
+const previewWidgets = computed(() => [
+  // Show both lamp positions on the layout preview, with only the active one lit.
+  ...(hudLayout.value.assistEnabled === false ? [] : hudLayout.value.widgets.map(w => ({
+    ...w, lamps: w.lamps.map(lamp => ({ ...lamp, idle: true })),
+  }))),
+  ...(hudLayout.value.extras ?? []).map(w => isCockpit(w.key)
+    ? { ...w, options: { ...w.options, page: nextPage(Number(w.options.page ?? overviewPage), frame.value.pageOffset) } } : w),
   ...guides.value,
 ])
 const lamps = computed(() => hudLayout.value.widgets.flatMap((w) => w.lamps))
@@ -101,13 +124,18 @@ const friendlyCar = computed(() =>
       vt('Машина не выбрана'),
 )
 const status = computed(() => vt(phaseNames[frame.value.telemetry.phase]))
+const simulator = computed(() => {
+  if (frame.value.simulator === 'assettoCorsa') return 'AC'
+  if (frame.value.simulator === 'competizione') return 'ACC'
+  return ''
+})
 const fresh = computed(() =>
   ['live', 'demo'].includes(frame.value.telemetry.phase),
 )
 const locked = computed(() => !ready.value || invalid.value || frame.value.editing)
 const initialWidget = ref('')
 const standardWidgetsOpen = ref(false)
-const previewSample = demoData(3600)
+const previewSample = computed(() => cockpitSample(cockpit.value?.options))
 
 const addedKey = ref('')
 const templateKey = ref('')
@@ -126,9 +154,11 @@ function inspect(id: string) {
   initialWidget.value = id
   offlineEditing.value = true
 }
-async function addFromCatalog(key: string) {
+async function addFromCatalog(key: string, page?: number) {
   const draft = copy(config.value)
-  addWidget(activeLayout(draft), key)
+  const layout = activeLayout(draft)
+  const id = addWidget(layout, key)
+  if (page !== undefined && isCockpit(key)) layout.extras!.find(w => w.id === id)!.options.page = page
   await persist(draft)
   addedKey.value = key
 }
@@ -179,7 +209,19 @@ async function changeView(e: Event) {
   c.cars[car.value].active = (e.target as HTMLSelectElement).value
   await persist(c)
 }
+function pageKey(event: KeyboardEvent) {
+  if (tab.value !== 'overlay' || offlineEditing.value || locked.value || !cockpit.value ||
+    (event.target as HTMLElement)?.closest?.('input,select,textarea,dialog,[contenteditable=true]')) return
+  const key = keyBinding(event)
+  if (!key) return
+  const index = (config.value.pageBindings ?? defaultPageBindings).indexOf(key)
+  if (index < 0) return
+  event.preventDefault()
+  if (!event.repeat) void action(() => turnPage(index ? 1 : -1))
+}
 onMounted(start)
+onMounted(() => { if (!hud) window.addEventListener('keydown', pageKey) })
+onBeforeUnmount(() => window.removeEventListener('keydown', pageKey))
 </script>
 <template>
   <TitleBar v-if="!hud" :native="native" />
@@ -195,7 +237,13 @@ onMounted(start)
           {{ vt(title) }}
         </button>
       </nav>
-      <div class="console-game"><strong>ACC</strong><span>Assetto Corsa<br />Competizione</span></div>
+      <div class="console-game">
+        <strong>{{ simulator || 'AC / ACC' }}</strong>
+        <span>
+          Assetto Corsa
+          <template v-if="simulator !== 'AC'"><br />{{ simulator ? 'Competizione' : 'Assetto Corsa Competizione' }}</template>
+        </span>
+      </div>
     </aside>
     <main>
       <p v-if="error || frame.notice" class="error" role="alert">
@@ -225,7 +273,7 @@ onMounted(start)
             </header>
             <div class="viewport cockpit-surface" :style="{ aspectRatio: frame.aspect, maxWidth: (540 * frame.aspect) + 'px' }">
               <Scene
-                :widgets="widgets"
+                :widgets="previewWidgets"
                 :guide-grid="grid"
                 :data="previewSample" :reference-width="frame.viewportWidth ?? 1920"
                 :units="config.units"
@@ -233,7 +281,13 @@ onMounted(start)
               />
             </div>
             <div class="preview-footer">
-              <span class="muted">{{ vt('Телеметрия для предпросмотра') }}</span>
+              <div v-if="cockpit" class="page-controls">
+                <button :disabled="locked" :aria-label="vt(pageActions[0])" @click="action(() => turnPage(-1))">‹</button>
+                <span aria-live="polite">{{ currentPage + 1 }}/{{ cockpitPages.length }} · {{ vt(cockpitPages[currentPage].label) }}</span>
+                <button :disabled="locked" :aria-label="vt(pageActions[1])" @click="action(() => turnPage(1))">›</button>
+                <button class="text-btn" :title="vt('Кнопки листания')" @click="navigate('settings')">{{ vt('Кнопки') }}</button>
+              </div>
+              <span v-else class="muted">{{ vt('Телеметрия для предпросмотра') }}</span>
               <button class="inline-toggle" role="switch" :aria-label="vt('Деморежим')"
                 :aria-checked="frame.demo" :disabled="locked" @click="action(() => demo(!frame.demo))">
                 <span class="switch-dot" aria-hidden="true" /> {{ vt('Демо') }}
@@ -345,7 +399,7 @@ onMounted(start)
             <span v-else class="muted">{{
               car
                 ? vt('Откройте редактор для калибровки.')
-                : vt('Профиль загрузится при подключении к ACC.')
+                : vt('Профиль загрузится при подключении к игре.')
             }}</span>
             <p
               v-if="
@@ -364,7 +418,7 @@ onMounted(start)
       <Catalog v-else-if="tab === 'catalog' || tab === 'panels'" :key="tab" :gallery="tab === 'panels'"
         @customize="customize" :units="config.units" :disabled="locked" :added-key="addedKey" :error="error"
         :theme="hudLayout.theme ?? 'classic'" :layout-name="hudLayout.name"
-        @add="key => action(() => addFromCatalog(key))" @closed="addedKey = ''" />
+        @add="(key, page) => action(() => addFromCatalog(key, page))" @closed="addedKey = ''" />
       <GuideHelp v-else-if="tab === 'help'" :shortcut="config.shortcut" />
       <template v-else>
         <nav class="settings-tabs" :aria-label="vt('Настройки')">
@@ -375,7 +429,7 @@ onMounted(start)
         <header class="panel-head">
           <h2>{{ vt('Телеметрия') }}</h2>
           <span class="mono">{{
-            frame.demo ? 'DEMO' : 'ACC SHARED MEMORY'
+            frame.demo ? 'DEMO' : [simulator, 'SHARED MEMORY'].filter(Boolean).join(' ')
           }}</span>
         </header>
         <dl>
@@ -383,6 +437,16 @@ onMounted(start)
             <dt>{{ vt('Источник') }}</dt>
             <dd>{{ status }}</dd>
           </div>
+          <template v-if="simulator === 'AC' && !frame.demo">
+            <div>
+              <dt>UDP · TC / ABS</dt>
+              <dd>{{ vt(frame.telemetry.sample?.ac?.udp ? 'Есть данные' : 'Нет данных') }}</dd>
+            </div>
+            <div>
+              <dt>Ovelair · {{ vt('Радар и интервалы') }}</dt>
+              <dd>{{ vt(frame.telemetry.sample?.ac?.plugin ? 'Есть данные' : 'Нет данных') }}</dd>
+            </div>
+          </template>
           <div>
             <dt>{{ vt('Пакеты Physics') }}</dt>
             <dd>{{ frame.telemetry.received }}</dd>
@@ -406,6 +470,19 @@ onMounted(start)
             </dd>
           </div>
         </dl>
+        <p v-if="simulator === 'AC' && !frame.demo && fresh && !frame.telemetry.sample?.ac?.plugin">
+          {{ vt('Включите Ovelair в настройках Assetto Corsa в разделе «Основные» и перезапустите заезд.') }}
+        </p>
+        <div v-if="native && !frame.demo" class="steering-log">
+          <div>
+            <strong>{{ vt('Перекрут руля') }}</strong>
+            <p>{{ vt('Запись включает усилие руля, скольжение шин и показания индикатора за последние две минуты заезда.') }}</p>
+          </div>
+          <button :disabled="savingSteering" @click="action(exportSteering)">
+            {{ vt(savingSteering ? 'Сохранение…' : 'Сохранить запись руля') }}
+          </button>
+          <p v-if="steeringPath" role="status">{{ vt('Запись сохранена') }} · {{ steeringPath }}</p>
+        </div>
       </section>
         <DesktopSettings v-else :disabled="locked" />
       </template>

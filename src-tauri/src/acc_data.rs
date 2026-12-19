@@ -2,12 +2,19 @@ use super::spatial::{CarPoint, Point3, RadarPoint, SpatialFrame};
 use serde::Serialize;
 use std::ops::RangeInclusive;
 
+#[path = "ac.rs"]
+pub(super) mod ac;
+#[path = "steering.rs"]
+pub(super) mod steering;
+pub(super) use steering::Turn;
+
 pub const PHYSICS_END: usize = 772;
-pub const STATIC_END: usize = 416;
 
 #[derive(Clone, Debug, Default, PartialEq, Serialize)]
 #[serde(rename_all = "camelCase")]
 pub struct Metrics {
+    #[serde(skip_serializing_if = "Option::is_none")]
+    ac: Option<ac::Details>,
     suspension_mm: Option<[Option<f32>; 4]>,
     slip_ratio: Option<[Option<f32>; 4]>,
     coolant_c: Option<f32>,
@@ -23,6 +30,7 @@ pub struct Metrics {
     brake: Option<f32>,
     clutch: Option<f32>,
     steering: Option<f32>,
+    excess_steering_pct: Option<f32>,
     fuel_liters: Option<f32>,
     fuel_per_lap: Option<f32>,
     fuel_laps: Option<f32>,
@@ -60,6 +68,17 @@ pub struct Metrics {
 }
 
 const LAP_TIME_LIMIT: i32 = 3_600_000;
+const FLAGS: [&str; 9] = [
+    "Нет флага",
+    "Синий флаг",
+    "Жёлтый флаг",
+    "Чёрный флаг",
+    "Белый флаг",
+    "Клетчатый флаг",
+    "Штраф",
+    "Зелёный флаг",
+    "Оранжевый флаг",
+];
 
 pub struct PageView<'a>(pub &'a [u8]);
 
@@ -123,6 +142,14 @@ impl PageView<'_> {
         Some(self.boolean(160)? || self.boolean(1236)?)
     }
 
+    pub fn ac_player_in_pit(&self) -> Option<bool> {
+        Some(self.boolean(160)? || self.boolean(276)?)
+    }
+
+    pub fn ac_spatial(&self) -> Option<SpatialFrame> {
+        SpatialFrame::new(vec![(0, self.point(252)?)], 0)
+    }
+
     pub fn spatial(&self) -> Option<SpatialFrame> {
         let count = self.integer(252, 1..=60)? as usize;
         let player_id = self.integer(1216, 0..=i32::MAX)?;
@@ -147,6 +174,7 @@ impl PageView<'_> {
         ])
     }
 
+
     fn flag(&self) -> Option<&'static str> {
         for (offset, flag) in [
             (1528, "Красный флаг"),
@@ -158,20 +186,8 @@ impl PageView<'_> {
             }
         }
 
-        if let Some(flag) = self.label(
-            1224,
-            &[
-                "Нет флага",
-                "Синий флаг",
-                "Жёлтый флаг",
-                "Чёрный флаг",
-                "Белый флаг",
-                "Клетчатый флаг",
-                "Штраф",
-                "Зелёный флаг",
-                "Оранжевый флаг",
-            ],
-        ) && flag != "Нет флага"
+        if let Some(flag) = self.label(1224, &FLAGS)
+            && flag != FLAGS[0]
         {
             return Some(flag);
         }
@@ -195,17 +211,14 @@ impl PageView<'_> {
                 return Some(flag);
             }
         }
-        self.integer(1224, 0..=0).map(|_| "Нет флага")
+        self.integer(1224, 0..=0).map(|_| FLAGS[0])
     }
 }
 
 impl Metrics {
-    pub fn update_physics(&mut self, page: &PageView<'_>) {
+    pub(super) fn update_common_physics(&mut self, page: &PageView<'_>) {
         self.suspension_mm = page.values::<4>(184, -1.0..=1.0)
             .map(|wheels| wheels.map(|v| v.map(|m| m * 1000.0)));
-        self.coolant_c = page.real(712, 0.01..=200.0);
-        self.pad_mm = page.values(740, 0.01..=60.0);
-        self.disc_mm = page.values(756, 0.01..=60.0);
         self.throttle = page.real(4, 0.0..=1.0);
         self.brake = page.real(8, 0.0..=1.0);
         self.fuel_liters = page.real(12, 0.0..=250.0);
@@ -213,8 +226,6 @@ impl Metrics {
         self.rpm = page.integer(20, 0..=20_000);
         self.steering = page.real(24, -1.0..=1.0);
         self.speed_kmh = page.real(28, 0.0..=1_000.0);
-        self.slip_ratio = self.speed_kmh.filter(|speed| *speed >= 2.0)
-            .and_then(|_| page.values(640, -10.0..=10.0));
         self.pressure_psi = page.values(88, 0.01..=100.0);
         self.tyre_temp_c = page.values(152, 0.01..=250.0);
         self.damage = page.values(224, 0.0..=10_000.0);
@@ -226,9 +237,17 @@ impl Metrics {
         self.clutch = page.real(364, 0.0..=1.0).map(|closed| 1.0 - closed);
     }
 
-    pub fn update_graphics(&mut self, page: &PageView<'_>) {
-        self.current_tyre_set = page.integer(1572, 1..=100);
-        self.strategy_tyre_set = page.integer(1576, 1..=100);
+    pub(super) fn update_physics(&mut self, page: &PageView<'_>, turn: &mut Turn, now: u64) {
+        self.update_common_physics(page);
+        self.coolant_c = page.real(712, 0.01..=200.0);
+        self.pad_mm = page.values(740, 0.01..=60.0);
+        self.disc_mm = page.values(756, 0.01..=60.0);
+        self.excess_steering_pct = turn.observe(now, page, self, steering::Tyres::acc(page));
+        self.slip_ratio = self.speed_kmh.filter(|speed| *speed >= 2.0)
+            .and_then(|_| page.values(640, -10.0..=10.0));
+    }
+
+    fn update_common_graphics(&mut self, page: &PageView<'_>) {
         self.lap = page.integer(132, 0..=10_000).map(|laps| laps + 1);
         self.position = page.integer(136, 1..=250);
         self.current_lap_ms = page.integer(140, 0..=LAP_TIME_LIMIT);
@@ -240,6 +259,18 @@ impl Metrics {
         self.sector = page.integer(164, 0..=9).map(|index| index + 1);
         self.sector_ms = page.integer(168, 1..=LAP_TIME_LIMIT);
         self.progress = page.real(248, 0.0..=1.0);
+    }
+
+    pub(super) fn update_ac_graphics(&mut self, page: &PageView<'_>) {
+        self.update_common_graphics(page);
+        self.flag = page.label(268, &FLAGS[..7]);
+        self.in_pit_lane = page.boolean(276);
+    }
+
+    pub(super) fn update_graphics(&mut self, page: &PageView<'_>) {
+        self.update_common_graphics(page);
+        self.current_tyre_set = page.integer(1572, 1..=100);
+        self.strategy_tyre_set = page.integer(1576, 1..=100);
         self.flag = page.flag();
         self.in_pit_lane = page.boolean(1236);
         self.tc_level = page.integer(1268, 0..=30);

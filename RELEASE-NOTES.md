@@ -1,23 +1,27 @@
-# ACC Ovelair 0.4.1 beta 1
+# Ovelair 0.5.0 beta 1
 
-## English
+Ovelair now supports **Assetto Corsa** and **Assetto Corsa Competizione**. The app keeps your existing profiles and layouts.
 
-- Hide a widget’s background or adjust its opacity while keeping readings bright. Dashboards, individual fields and instrument fills have separate background controls.
-- Change colors, borders and corner radius. Scale values and labels independently from 75% to 150%. Reset a widget’s appearance while keeping its position, scale and warning thresholds.
-- The radar now defaults to a circle at 25% opacity with a transparent area around it, including in existing layouts. You can hide the rings, ticks and crosshair or adjust car colors and size.
-- Adjust the thickness of car-width guides and customize the background, border and label size of the TC and ABS indicators.
+- Try nine dashboards with five pages each. Use PageUp and PageDown or assign wheel buttons in Settings.
+- Set tyre and brake thresholds for your car. Preview all 77 widgets in the [interactive catalogue](https://mr-lexus.github.io/Ovelair/#widgets).
+- Try the experimental steering warning. It combines a drop in force feedback, front tyre slip and vehicle response. In AC it now handles brief rear axle unloading and large steering inputs. Save the last two minutes of steering data locally from Diagnostics.
 
-The Windows x64 installer is unsigned. Use the attached `SHA256SUMS.txt` to verify the download. ACC Ovelair requires Microsoft Edge WebView2 Runtime. Run ACC in windowed or borderless mode.
+**Windows x64.** Quit the previous version from the tray, then run `Ovelair_0.5.0_x64-setup.exe`. The installer is unsigned. Check it against `SHA256SUMS.txt`. Microsoft Edge WebView2 Runtime is required. Run one game at a time in borderless or windowed mode.
 
-[Setup and animated previews](https://mr-lexus.github.io/ACCOvelair/) · [Report an issue](https://github.com/mr-lexus/ACCOvelair/issues)
+**Original AC.** For radar, gaps, opponents on the map and lap validity, copy the bundled `assetto-corsa/apps/python/Ovelair` folder into the game's `apps/python` directory. Enable Ovelair in Options → General → UI Modules and start a new session. ACC needs no extra module.
+
+[Setup and tips](https://mr-lexus.github.io/Ovelair/#start) · [Report an issue](https://github.com/mr-lexus/Ovelair/issues)
 
 ## Русский
 
-- Скрывайте фон виджета или меняйте его непрозрачность, сохраняя яркость показаний. Фон панели, фон каждого поля и заливка прибора настраиваются отдельно.
-- Выбирайте цвета, рамку и скругление углов. Меняйте размер значений и подписей независимо в диапазоне от 75 до 150%. Кнопка «Сбросить оформление» сохраняет положение, масштаб и пороги предупреждений виджета.
-- Теперь радар по умолчанию показывает круг с непрозрачностью 25% без прямоугольной подложки. Это изменение действует и в старых раскладках. Можно скрыть кольца, деления и перекрестие, изменить цвета и размер машин.
-- Настраивайте толщину габаритных линий, а также фон, рамку и размер подписей индикаторов TC и ABS.
+Ovelair поддерживает **Assetto Corsa** и **Assetto Corsa Competizione**. Приложение сохраняет прежние профили и раскладки.
 
-Установщик для Windows x64 без цифровой подписи. Для проверки файла используйте приложенный `SHA256SUMS.txt`. Для работы нужен Microsoft Edge WebView2 Runtime. Запускайте ACC в оконном режиме или без рамки.
+- В девяти новых панелях по пять страниц. Листайте их клавишами PageUp и PageDown или назначьте кнопки руля в настройках.
+- Настройте пороги для шин и тормозов. Все 77 виджетов можно посмотреть в [интерактивном каталоге](https://mr-lexus.github.io/Ovelair/ru/#widgets).
+- Экспериментальный индикатор перекрута сопоставляет спад усилия, скольжение передних шин и реакцию машины. В AC фильтр теперь учитывает краткую разгрузку задней оси и сильный доворот. В диагностике можно сохранить последние две минуты данных руля на компьютер.
 
-[Настройка и видеопревью](https://mr-lexus.github.io/ACCOvelair/ru/) · [Сообщить об ошибке](https://github.com/mr-lexus/ACCOvelair/issues)
+**Windows x64.** Завершите предыдущую версию через значок в трее. Запустите `Ovelair_0.5.0_x64-setup.exe`. Установщик без цифровой подписи. Для проверки используйте `SHA256SUMS.txt`. Нужен Microsoft Edge WebView2 Runtime. Запускайте одну игру в окне или без рамки.
+
+**Первая AC.** Для радара, интервалов, соперников на карте и проверки круга скопируйте папку `assetto-corsa/apps/python/Ovelair` из комплекта в `apps/python` игры. Включите Ovelair в Options → General → UI Modules и начните новый заезд. Для ACC модуль не нужен.
+
+[Настройка и советы](https://mr-lexus.github.io/Ovelair/ru/#start) · [Сообщить об ошибке](https://github.com/mr-lexus/Ovelair/issues)

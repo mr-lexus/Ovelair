@@ -1,9 +1,12 @@
 import { browserLocale, locale, setLocale, type Locale } from './i18n'
-import { ref, shallowRef } from 'vue'
+import { computed, ref, shallowRef } from 'vue'
 import { Channel, invoke, isTauri } from '@tauri-apps/api/core'
 import { listen } from '@tauri-apps/api/event'
 import { demoData } from './widgets/demo'
+import { nextPage, widgetByKey } from './widgets/catalog'
+import { acWidgets } from './widgets/ac'
 import {
+  activeLayout,
   copy,
   defaults,
   initialFrame,
@@ -13,6 +16,8 @@ import {
 } from './model'
 export const native = isTauri()
 export const frame = shallowRef(initialFrame())
+export const originalAc = computed(() => frame.value.simulator === 'assettoCorsa' && !frame.value.demo)
+export const displayWidgets = computed(() => originalAc.value ? acWidgets : widgetByKey)
 export const config = ref(defaults())
 export const revision = ref(0),
   ready = ref(false),
@@ -27,6 +32,10 @@ function accept(saved: Saved) {
   const next = saved.config ? parseConfig(saved.config) : defaults()
   setLocale(next.locale ?? (saved.config ? 'ru' : systemLocale))
   if (!saved.config && locale.value === 'en') next.layouts.default.name = 'Default'
+  if (!native && (config.value.activeLayoutId !== next.activeLayoutId ||
+    JSON.stringify(activeLayout(config.value).extras) !== JSON.stringify(activeLayout(next).extras))) {
+    frame.value = { ...frame.value, pageOffset: 0 }
+  }
   config.value = next
   revision.value = saved.revision
 }
@@ -83,12 +92,20 @@ export async function persist(value: Config, base = revision.value) {
 export async function demo(enabled: boolean) {
   if (native) return invoke('set_demo', { enabled })
   const f = initialFrame()
+  f.pageOffset = frame.value.pageOffset
   f.demo = enabled
   f.aspect = innerWidth / innerHeight
   f.viewportWidth = innerWidth
   if (enabled)
     f.telemetry = demoData(0)
   frame.value = f
+}
+export async function turnPage(step: number) {
+  if (native) return invoke('turn_dashboard', { step })
+  frame.value = { ...frame.value, pageOffset: nextPage(frame.value.pageOffset, step) }
+}
+export function saveSteeringLog() {
+  return invoke<string>('save_steering_log')
 }
 export async function edit() {
   if (native) return invoke('edit_overlay')

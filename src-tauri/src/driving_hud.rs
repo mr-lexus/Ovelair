@@ -59,6 +59,7 @@ impl DrivingHud {
         s: &Snapshot,
         area: Bounds,
         dpi: u32,
+        page_offset: u8,
     ) -> Result<bool, String> {
         let aspect = area.w as f64 / area.h as f64;
         let scene_changed = self
@@ -79,6 +80,7 @@ impl DrivingHud {
             self.car.clone_from(&s.car_model);
             self.aspect = aspect;
         }
+        self.scene.page_offset = page_offset;
         // DirectComposition retains the last frame for static guides and unchanged lamps.
         if !self.needs_sample
             && !scene_changed

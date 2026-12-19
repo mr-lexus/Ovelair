@@ -104,7 +104,7 @@ const pos = (p: Point) => ({ left: p.x * 100 + '%', top: p.y * 100 + '%' })
       :grid="!!guideGrid" :editing="editing" :width="pixelWidth" :height="pixelHeight" :scale="scale" />
     <template v-if="editing">
       <template v-for="w in widgets" :key="w.id">
-        <button v-if="w.type !== 'guide'" type="button" class="hud-item" :class="{ selected: selected === w.id }"
+        <button v-if="w.type !== 'guide'" type="button" class="hud-item" :class="{ selected: selected === w.id, 'side-lights': w.type === 'extra' && w.key === 'understeer' }"
           :aria-label="w.type === 'extra' ? widgetTitle(w.key) : w.lamps.map(l => labels[l.signal]).join(' + ')"
           :style="{ ...pos(w.at), width: (sizes[w.id]?.width ?? 16) + 'px', height: (sizes[w.id]?.height ?? 16) + 'px',
             transform: w.type === 'assist' ? 'translate(-50%, -50%)' : 'translate(' + (-100*w.at.x) + '%, ' + (-100*w.at.y) + '%)' }"
@@ -157,5 +157,9 @@ const pos = (p: Point) => ({ left: p.x * 100 + '%', top: p.y * 100 + '%' })
 .scene-image { position: absolute; inset: 0; width: 100%; height: 100%; pointer-events: none; }
 .hud-item { position: absolute; padding: 0; margin: 0; border: 0; border-radius: 0; min-height: 0; background: transparent; outline: 1px dashed #a4b19e; cursor: move; }
 .hud-item.selected { outline-color: var(--lime); }
+.hud-item.side-lights { pointer-events: none; }
+.side-lights::before, .side-lights::after { content: ''; position: absolute; top: 0; height: 100%; aspect-ratio: 0.32; max-width: 32%; pointer-events: auto; }
+.side-lights::before { left: 0; }
+.side-lights::after { right: 0; }
 .hud-item img { display: block; width: 100%; height: 100%; pointer-events: none; }
 </style>

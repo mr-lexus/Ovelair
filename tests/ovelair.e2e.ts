@@ -1,10 +1,10 @@
 import { expectDrawing } from './hud-image'
 import { expect, test } from '@playwright/test'
 
-test('каталог показывает 66 примеров и добавляет выбранный виджет без ACC', async ({ page }) => {
+test('каталог показывает 77 примеров и добавляет выбранный виджет без ACC', async ({ page }) => {
   await page.goto('/')
   await page.getByRole('button', { name: 'Виджеты', exact: true }).click()
-  await expect(page.locator('.catalog-card')).toHaveCount(66)
+  await expect(page.locator('.catalog-card')).toHaveCount(77)
   await page.getByRole('combobox', { name: 'Категория виджетов' }).selectOption('Гонка')
   await expect(page.locator('.catalog-card')).toHaveCount(8)
   const search = page.getByRole('searchbox', { name: 'Поиск виджетов' })
@@ -32,6 +32,47 @@ test('каталог показывает 66 примеров и добавля�
   await expect(editor.getByRole('slider', { name: /^Размер/ })).toHaveValue('2')
 })
 
+test('боковые огни и шкала перекрута сохраняют ширину и независимые пороги', async ({ page }) => {
+  await page.goto('/')
+  await page.getByRole('button', { name: 'Настроить HUD' }).click()
+  const settings = page.locator('.widget-inspector')
+  const limit = settings.getByRole('spinbutton', { name: /Порог перекрута/ })
+  const span = settings.getByRole('spinbutton', { name: /Ширина пары огней/ })
+  for (const key of ['understeer', 'steering-force']) {
+    await page.getByRole('button', { name: 'Добавить виджет' }).click()
+    await page.getByRole('combobox', { name: 'Категория виджетов' }).selectOption('Управление')
+    const card = page.locator(`.catalog-card[data-widget="${key}"]`)
+    await expect(card.locator('img[aria-busy="false"]')).toBeVisible()
+    await card.click()
+    await settings.getByText('Дополнительные настройки').click()
+    if (key === 'understeer') {
+      const lights = page.locator('.hud-item.side-lights')
+      await expect(lights.locator('img[aria-busy=false]')).toBeVisible()
+      // Only the two lights should intercept drags over other widgets.
+      await expect.poll(() => lights.evaluate(el => {
+        const { x, y, width, height } = el.getBoundingClientRect()
+        return [4, width / 2, width - 4].map(dx => document.elementFromPoint(x + dx, y + height / 2) === el)
+      })).toEqual([true, false, true])
+      await expect(settings.getByText('Показывать заголовок')).toHaveCount(0)
+      await expect(span).toHaveValue('960')
+      await span.fill('1200')
+    }
+    await expect(limit).toHaveValue('25')
+    await limit.fill(key === 'understeer' ? '40' : '30')
+    await limit.blur()
+    await settings.getByText('Дополнительные настройки').click()
+  }
+  await page.getByRole('button', { name: 'Сохранить', exact: true }).click()
+  await page.reload()
+  for (const [title, value] of [['Перекрут руля', '40'], ['Шкала перекрута', '30']]) {
+    await page.getByRole('button', { name: title, exact: true }).click()
+    await settings.getByText('Дополнительные настройки').click()
+    await expect(limit).toHaveValue(value)
+    if (title === 'Перекрут руля') await expect(span).toHaveValue('1200')
+    await page.keyboard.press('Escape')
+  }
+})
+
 test('высокая панель целиком помещается в карточке и в окне предпросмотра', async ({ page }) => {
   await page.goto('/')
   await page.getByRole('button', { name: 'Виджеты', exact: true }).click()
@@ -56,7 +97,7 @@ test('GT Pro сохраняет настройку ламп в конструк�
   await page.goto('/')
   await page.getByRole('button', { name: 'Виджеты', exact: true }).click()
   await page.getByRole('combobox', { name: 'Категория виджетов' }).selectOption('Панели')
-  await expect(page.locator('.catalog-card img[aria-busy="false"]')).toHaveCount(24)
+  await expect(page.locator('.catalog-card img[aria-busy="false"]')).toHaveCount(33)
   await page.locator('[data-widget="dash-gt-pro"] button').click()
   const dialog = page.getByRole('dialog')
   await dialog.getByRole('button', { name: 'Добавить в HUD' }).click()
@@ -210,7 +251,7 @@ test('галерея фильтрует панели, открывает чер�
   await page.goto('/')
   await page.getByRole('button', { name: 'Панели', exact: true }).click()
   const cards = page.locator('.panel-gallery article')
-  await expect(cards).toHaveCount(24)
+  await expect(cards).toHaveCount(33)
   await page.getByLabel('Стиль шаблона').selectOption('sport')
   await expect(cards).toHaveCount(3)
   await page.getByRole('searchbox').fill('formula')
@@ -227,7 +268,7 @@ test('галерея фильтрует панели, открывает чер�
   await expect.poll(() => preview.getAttribute('src')).not.toBe(src)
   await expect(fields).toHaveText(before)
   await page.getByRole('button', { name: 'Сохранить', exact: true }).click()
-  await expect(cards).toHaveCount(24)
+  await expect(cards).toHaveCount(33)
   await page.reload()
   await page.getByRole('button', { name: 'Formula', exact: true }).click()
   await page.getByRole('button', { name: 'Открыть конструктор' }).click()

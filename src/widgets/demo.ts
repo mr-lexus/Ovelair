@@ -1,4 +1,5 @@
-import type { Telemetry } from '../model'
+import type { Signal, Telemetry } from '../model'
+import type { Options } from './addons'
 import type { Metrics, TrackPoint } from './telemetry-types'
 
 const TAU = Math.PI * 2
@@ -15,6 +16,18 @@ function circuit(progress: number): TrackPoint {
 // Synthetic circuit and telemetry are shared by static cards and the interactive demonstration.
 const path = { id: 1, points: Array.from({ length: 121 }, (_, i) => circuit(i / 120)) }
 
+export function cockpitSample(options?: Options, signal: Signal = 'tcActive') {
+  const showAbs = options?.absBorder && (!options.tcBorder || signal === 'absActive')
+  return previewData(showAbs ? 2200 : 3600)
+}
+
+// Keep the normally hidden warning visible in fixed previews, including dashboard cells.
+export function previewData(ms = 3200) {
+  const frame = demoData(ms)
+  if (frame.sample) frame.sample.excessSteeringPct = 72
+  return frame
+}
+
 export function demoData(ms = 3200): Telemetry {
   const time = Math.max(0, ms)
   const t = time / 1000
@@ -22,13 +35,15 @@ export function demoData(ms = 3200): Telemetry {
   const turn = Math.cos(t * 1.12) ** 4
   const braking = Math.max(0, Math.sin(t * 1.12 - 0.8)) ** 3
   const pulse = time % 4800
-  const overlap = pulse >= 3400 && pulse < 3880
-  const tcActive = (pulse >= 600 && pulse < 1050) || overlap
-  const absActive = (pulse >= 2050 && pulse < 2550) || overlap
+  const tcActive = (pulse >= 600 && pulse < 1050) || (pulse >= 3400 && pulse < 3880)
+  const absActive = pulse >= 2050 && pulse < 2550
   const throttle = tcActive ? 0.85 : 1 - Math.max(0.08, braking)
   const brake = absActive ? 0.91 : braking * 0.66
   const speedKmh = 217 - 111 * turn + 9 * Math.sin(t * 1.4)
   const gear = Math.round(speedKmh / 41)
+  const steering = 0.69 * Math.sin(t * 1.1) ** 3
+  // Illustrate a drop and recovery while the wheel stays near maximum input.
+  const forceDrop = Math.max(0, Math.min(1, (Math.abs(steering) - 0.45) / 0.18))
   const sample: Metrics = {
     suspensionMm: [18 + braking * 21, 21 + braking * 19, 48 - braking * 17, 44 - braking * 14],
     slipRatio: [-0.08 * brake, -0.09 * brake, 0.2 * throttle - 0.1 * brake, 0.17 * throttle - 0.1 * brake],
@@ -36,7 +51,8 @@ export function demoData(ms = 3200): Telemetry {
     currentTyreSet: 2, strategyTyreSet: 3,
     speedKmh, gear, rpm: 6100 + 1800 * (1 - turn), maxRpm: 8200,
     throttle, brake, clutch: Math.max(0, Math.sin(t * 2.3)) ** 9 * 0.18,
-    steering: 0.69 * Math.sin(t * 1.1) ** 3,
+    steering,
+    excessSteeringPct: t % 12 >= 8 ? Math.round(forceDrop * 85) : null,
     fuelLiters: Math.max(0, 24.6 - run * 2.8), fuelPerLap: 2.84, fuelLaps: 8.3 - run,
     pressurePsi: [26.5, 26.7, 26.3, 26.6], tyreTempC: [86, 89, 83, 87],
     brakeTempC: [410 + brake * 130, 426 + brake * 136, 368 + brake * 67, 386 + brake * 63],

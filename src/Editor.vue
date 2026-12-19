@@ -27,19 +27,21 @@ import {
   joinAssist,
   type GuidePreset,
   type Point,
+  type Signal,
   type Widget,
 } from './model'
 import { addWidget, widgetTitle } from './layout-presets'
-import { demoData } from './widgets/demo'
+import { cockpitSample, previewData } from './widgets/demo'
 import { registry } from './widgets/registry'
 import Scene from './Scene.vue'
 import WidgetSettings from './widgets/WidgetSettings.vue'
 import DashboardSettings from './widgets/DashboardSettings.vue'
+import CockpitPages from './widgets/CockpitPages.vue'
+import { isCockpit, overviewPage, widgetByKey } from './widgets/catalog'
 import Catalog from './Catalog.vue'
 import WidgetPreview from './WidgetPreview.vue'
 import { guideHelp } from './guide-help'
 const props = defineProps<{ offline?: boolean; initial?: string; templateKey?: string }>()
-const demo = demoData()
 const canvas = ref<HTMLElement>()
 const draft = ref(copy(config.value)),
   base = revision.value
@@ -62,6 +64,9 @@ const widgets = computed<Widget[]>(() => [
 const widget = computed(() =>
   widgets.value.find((w) => w.id === selected.value),
 )
+const previewSignal = ref<Signal>('tcActive')
+const demo = computed(() => widget.value?.type === 'extra' && isCockpit(widget.value.key)
+  ? cockpitSample(widget.value.options, previewSignal.value) : previewData())
 const name = ref(''),
   opposite = ref(false),
   busy = ref(false)
@@ -264,14 +269,22 @@ onBeforeUnmount(() => window.removeEventListener('keydown', key))
       </ul>
       <p v-if="!widgets.length" class="helper">{{ vt('Добавьте первый виджет из библиотеки.') }}</p>
     </aside>
-    <div v-if="offline && building && widget?.type === 'extra' && widget.dashboard" class="builder-stage">
+    <div v-if="offline && building && widget?.type === 'extra' && (widget.dashboard || isCockpit(widget.key))" class="builder-stage"
+      :class="{ 'cockpit-builder': isCockpit(widget.key) }">
       <header>
-        <h2 ref="buildHeading" tabindex="-1">{{ vt('Конструктор панели') }}</h2>
+        <h2 ref="buildHeading" tabindex="-1">{{ widget.dashboard ? vt('Конструктор панели') : widgetTitle(widget.key) }}</h2>
         <button type="button" @click="building = false">{{ vt('Вернуться к холсту') }}</button>
       </header>
       <WidgetPreview class="builder-preview" :widget-key="widget.key" :sample-widget="widget"
         :units="draft.units" :theme="hudLayout.theme" :data="demo" :scale="2" />
-      <DashboardSettings :dashboard="widget.dashboard" :options="widget.options" :panel="widget" :theme="hudLayout.theme" :editor="true" />
+      <DashboardSettings v-if="widget.dashboard" :dashboard="widget.dashboard" :options="widget.options" :panel="widget" :theme="hudLayout.theme" :editor="true" />
+      <div v-else class="cockpit-options">
+        <CockpitPages :accent="widget.accent ?? widgetByKey.get(widget.key)!.cockpit!" :page="Number(widget.options.page ?? overviewPage)"
+          @select="widget.options.page = $event" />
+        <p class="helper">{{ vt('Выбранная страница откроется при запуске. Кнопки листания можно назначить в настройках.') }}</p>
+        <WidgetSettings :widget="widget" :theme="hudLayout.theme"
+          :preview-signal="previewSignal" @preview="previewSignal = $event" />
+      </div>
     </div>
     <dialog ref="catalogDialog" class="detail-dialog editor-catalog" @close="catalogOpen = false" :aria-label="vt('Каталог виджетов')">
       <header class="dialog-header"><h2>{{ vt('Каталог виджетов') }}</h2>
@@ -406,8 +419,10 @@ onBeforeUnmount(() => window.removeEventListener('keydown', key))
         </div>
         <template v-if="(section === 'properties' && widget?.type !== 'guide') || (section === 'calibration' && widget?.type === 'guide')">
         <template v-if="widget?.type === 'extra'">
-          <WidgetSettings :widget="widget" :key="widget.id" :theme="hudLayout.theme" />
+          <WidgetSettings v-if="!offline || !building || !isCockpit(widget.key)" :widget="widget" :key="widget.id" :theme="hudLayout.theme"
+            :preview-signal="previewSignal" @preview="previewSignal = $event" />
             <button v-if="widget.dashboard" type="button" class="builder-launch" @click="openBuilder">{{ vt('Открыть конструктор') }}</button>
+            <button v-else-if="offline && isCockpit(widget.key)" type="button" class="builder-launch" @click="openBuilder">{{ vt('Страницы панели') }}</button>
           <button class="text-btn danger" @click="removeSelected">{{ vt('Удалить виджет') }}</button>
         </template>
         <component

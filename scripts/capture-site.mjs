@@ -9,14 +9,12 @@ const ffmpeg = process.env.OVE_FFMPEG || 'ffmpeg'
 const media = new URL('../docs/media/', import.meta.url)
 const out = (file) => fileURLToPath(new URL(file, media))
 const languages = ['en', 'ru']
-const width = 400
-const height = 232
 const fps = 15
 const accepted = process.argv.slice(2).filter((arg) => !arg.startsWith('--'))
 const frames = fps * 4
 const heroOnly = process.argv.includes('--hero-only')
 const skipHero = process.argv.includes('--clips-only')
-if (!heroOnly) execFileSync(ffmpeg, ['-hide_banner', '-version'], { stdio: 'ignore', windowsHide: true })
+execFileSync(ffmpeg, ['-hide_banner', '-version'], { stdio: 'ignore', windowsHide: true })
 
 const browser = await chromium.launch({ channel: 'chrome' })
 await mkdir(new URL('widgets/', media), { recursive: true })
@@ -35,8 +33,8 @@ async function screenshotHero(lang) {
       config.locale = locale
       const layout = presetLayout(layoutPresets.race)
       layout.extras = [
-        makeWidget('dash-formula', { x: .48, y: .88 }),
-        makeWidget('radar', { x: .83, y: .13 }),
+        makeWidget('dash-apex', { x: .5, y: .76 }),
+        makeWidget('radar', { x: .86, y: .16 }),
         makeWidget('map', { x: .12, y: .13 }),
         makeWidget('fuel-plan', { x: .9, y: .86 }),
       ]
@@ -53,21 +51,26 @@ async function screenshotHero(lang) {
   }
 }
 
-async function fixture() {
+async function fixture(hero = false) {
+  const [width, height] = hero ? [1080, 544] : [400, 232]
   const page = await browser.newPage({ viewport: { width, height } })
   await page.goto(new URL('/scripts/widget-capture.html', origin).href)
-  await page.addStyleTag({ content: '.capture-tile { width: 400px; height: 232px; } html,body { overflow: hidden; }' })
+  await page.addStyleTag({ content: `
+    .capture-tile { width: ${width}px; height: ${height}px; }
+    html,body { overflow: hidden; }
+    ${hero ? '.capture-tile { background: #101318 !important; border: 0 !important; }' : ''}
+  ` })
   await page.waitForFunction(() => window.ovelairCapture !== undefined)
   return page
 }
 
-async function renderClip(page, lang, key) {
-  const stem = 'widgets/' + lang + '-' + key
-  await page.evaluate(async ({ lang, key }) => {
+async function renderClip(page, lang, key, ac, hero = false) {
+  const stem = (hero ? '' : 'widgets/') + lang + (ac ? '-ac-' : '-') + key
+  await page.evaluate(async ({ lang, key, ac }) => {
     const capture = window.ovelairCapture
-    await capture.open(key, lang)
+    await capture.open(key, lang, ac)
     await capture.draw(0)
-  }, { lang, key })
+  }, { lang, key, ac })
   await page.locator('.capture-tile').waitFor()
   await page.screenshot({ path: out(stem + '.jpg'), type: 'jpeg', quality: 89 })
 
@@ -95,7 +98,19 @@ async function renderClip(page, lang, key) {
 }
 
 try {
-  if (!skipHero) await Promise.all(languages.map(screenshotHero))
+  if (!skipHero) await Promise.all(languages.map(async lang => {
+    await screenshotHero(lang)
+    const page = await fixture(true)
+    try {
+      for (const key of ['dash-apex', 'dash-orbit', 'dash-strada']) {
+        await renderClip(page, lang, key, false, true)
+        await renderClip(page, lang, key, true, true)
+        console.log(lang, 'hero', key)
+      }
+    } finally {
+      await page.close()
+    }
+  }))
   if (!heroOnly) {
     const page = await fixture()
     const entries = await page.evaluate((languages) => {
@@ -105,15 +120,16 @@ try {
     await page.close()
     await writeFile(new URL('../test-results/site-catalog.json', import.meta.url), JSON.stringify(entries), 'utf8')
     const jobs = languages.flatMap((lang) =>
-      entries[lang].filter(({ key }) => accepted.length === 0 || accepted.includes(key)).map(({ key }) => ({ lang, key })),
+      entries[lang].filter(({ key }) => accepted.length === 0 || accepted.includes(key))
+        .flatMap(({ key, acClip }) => acClip ? [{ lang, key }, { lang, key, ac: true }] : [{ lang, key }]),
     )
     if (jobs.length === 0) throw Error('No matching widgets: ' + accepted.join(', '))
     await Promise.all(Array.from({ length: Math.min(5, jobs.length) }, async () => {
       const page = await fixture()
       try {
         for (let job = jobs.shift(); job; job = jobs.shift()) {
-          await renderClip(page, job.lang, job.key)
-          console.log(job.lang, job.key)
+          await renderClip(page, job.lang, job.key, job.ac)
+          console.log(job.lang, job.ac ? 'ac' : 'acc', job.key)
         }
       } finally {
         await page.close()

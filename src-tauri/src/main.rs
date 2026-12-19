@@ -1,6 +1,7 @@
 #![cfg_attr(not(debug_assertions), windows_subsystem = "windows")]
 mod config;
 mod driving_hud;
+mod page_input;
 mod platform;
 mod runtime;
 mod signals;
@@ -24,9 +25,9 @@ struct HudMenu {
 
 fn tray_labels(ru: bool) -> [&'static str; 4] {
     if ru {
-        ["Показывать HUD", "Открыть ACC Ovelair", "Редактор оверлея", "Выход"]
+        ["Показывать HUD", "Открыть Ovelair", "Редактор оверлея", "Выход"]
     } else {
-        ["Show HUD", "Open ACC Ovelair", "Overlay editor", "Quit"]
+        ["Show HUD", "Open Ovelair", "Overlay editor", "Quit"]
     }
 }
 
@@ -138,6 +139,9 @@ fn commit_profile(app: &AppHandle, config: Value, revision: u64) -> Result<Saved
     if wanted[EDIT] == wanted[VISIBILITY] {
         return Err("У редактора и показа HUD должны быть разные горячие клавиши.".into());
     }
+    if let Some(bindings) = config.get("pageBindings") {
+        page_input::validate(bindings, &wanted)?;
+    }
     let shared = app.state::<Shared>();
     let before = shared.lock().unwrap().shortcuts;
     let configured = configured_keys(previous.config.as_ref()).map(|key| key.parse().ok());
@@ -182,7 +186,7 @@ fn commit_profile(app: &AppHandle, config: Value, revision: u64) -> Result<Saved
         .unwrap_or(true);
     {
         let mut s = shared.lock().unwrap();
-        s.render_profile = saved.config.clone().map(std::sync::Arc::new);
+        s.set_profile(saved.config.clone());
         s.shortcuts = after;
         s.shortcut_notice = shortcut_notice;
         s.hud_enabled = enabled;
@@ -246,6 +250,23 @@ fn set_autostart(window: WebviewWindow, enabled: bool) -> Result<bool, String> {
         .map_err(|e| e.to_string())?;
     }
     manager.is_enabled().map_err(|e| e.to_string())
+}
+#[tauri::command]
+async fn save_steering_log(
+    window: WebviewWindow,
+    log: State<'_, telemetry::steering_log::Recording>,
+) -> Result<String, String> {
+    main_only(&window)?;
+    let snapshot = log.lock().unwrap().clone();
+    if snapshot.is_empty() {
+        return Err("Нет данных заезда. Начните движение в игре.".into());
+    }
+    let dir = window.path().document_dir().map_err(|e| e.to_string())?.join("Ovelair");
+    tauri::async_runtime::spawn_blocking(move || snapshot.save(&dir))
+        .await
+        .map_err(|e| e.to_string())?
+        .map(|path| path.display().to_string())
+        .map_err(|e| format!("Не удалось сохранить запись руля: {e}"))
 }
 #[tauri::command]
 fn set_demo(shared: State<Shared>, enabled: bool) {
@@ -318,7 +339,15 @@ fn main() {
                     let key = *key;
                     let _ = app.run_on_main_thread(move || {
                         let shared = target.state::<Shared>();
-                        let active = shared.lock().unwrap().shortcuts;
+                        let active = {
+                            let mut s = shared.lock().unwrap();
+                            if let Some((_, channel)) = s.capture.take() {
+                                drop(s);
+                                let _ = channel.send(Err(page_input::CONFLICT.into()));
+                                return;
+                            }
+                            s.shortcuts
+                        };
                         if active[EDIT] == Some(key) {
                             run_tray_action(&target, || runtime::toggle_editor(&shared));
                         } else if active[VISIBILITY] == Some(key) {
@@ -351,7 +380,7 @@ fn main() {
                     let locale = if use_russian(profile) { "ru" } else { "en" };
                     let mut config = config::promote_for_visibility(saved.config.clone(), DEFAULT_VISIBILITY_KEY);
                     config["locale"] = serde_json::json!(locale);
-                    s.render_profile = Some(std::sync::Arc::new(config));
+                    s.set_profile(Some(config));
                 }
                 let mut notices = Vec::new();
                 for (i, key) in keys.into_iter().enumerate() {
@@ -384,7 +413,7 @@ fn main() {
                     32,
                     32,
                 ))
-                .tooltip("ACC Ovelair")
+                .tooltip("Ovelair")
                 .menu(&menu)
                 .show_menu_on_left_click(false)
                 .on_tray_icon_event(|tray, event| {
@@ -427,19 +456,23 @@ fn main() {
         })
         .invoke_handler(tauri::generate_handler![
             subscribe,
+            page_input::turn_dashboard,
+            page_input::capture_button,
+            page_input::cancel_capture,
             get_system_locale,
             get_config,
             get_track_path,
             save_config,
             get_autostart,
             set_autostart,
+            save_steering_log,
             set_demo,
             edit_overlay,
             end_edit,
             render_preview
         ])
         .run(tauri::generate_context!())
-        .expect("Запуск ACC Ovelair");
+        .expect("Запуск Ovelair");
 }
 
 #[cfg(test)]

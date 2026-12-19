@@ -1,19 +1,56 @@
 import { describe, expect, it } from 'vitest'
-import { catalog, panelStyles, resetAppearance, showTitle, validateWidgetOptions, widgetByKey, widgetDefaults } from './catalog'
+import type { Options } from './addons'
+import { brakeCellOptions, catalog, panelStyles, resetAppearance, showTitle, validateWidgetOptions, widgetByKey, widgetDefaults } from './catalog'
 import appearance from './appearance.json'
-import { demoData } from './demo'
-import { newDashboard, validDashboard } from './dashboard'
+import { cockpitSample, demoData, previewData } from './demo'
+import { acPreview, acWidgets } from './ac'
+import { addDashboardCell, dashboardWidgets, isDashboard, newDashboard, validDashboard } from './dashboard'
 import en from '../locales.en.json'
 
 describe('каталог Ovelair', () => {
+  it('сохраняет все поля раскладок и показывает только доступные настройки AC', () => {
+    expect([...acWidgets.keys()]).toEqual([...widgetByKey.keys()])
+    for (const [key, entry] of acWidgets) {
+      expect(entry.description).not.toContain('ACC')
+      expect(en).toHaveProperty([entry.title])
+      expect(en).toHaveProperty([entry.description])
+      for (const setting of entry.settings) {
+        expect(en).toHaveProperty([setting.label])
+        expect(widgetDefaults(key)[setting.key]).toEqual(setting.default)
+        if (setting.type === 'select') for (const choice of setting.choices) {
+          expect(en).toHaveProperty([choice.label])
+          expect(validateWidgetOptions(key, { [setting.key]: choice.value })).toBe(true)
+        }
+      }
+    }
+    expect(acWidgets.get('brake-life')?.settings.map(s => s.key)).toEqual(['part'])
+    expect(acWidgets.get('coolant')?.settings).toEqual([])
+    expect(widgetByKey.get('coolant')?.settings[0].key).toBe('highC')
+  })
+
+  it('меняет только примеры AC и не подменяет реальные данные или примеры ACC', () => {
+    const example = cockpitSample()
+    const ac = acPreview(example)
+    expect(ac.sample?.ac?.peakBrakeC).not.toEqual(ac.sample?.ac?.lapPeakBrakeC)
+    expect(ac.sample?.coolantC).toBeNull()
+    expect(example.sample?.coolantC).toBeGreaterThan(0)
+    expect(example.sample?.ac).toBeUndefined()
+    const live = { ...example, phase: 'live' as const }
+    expect(acPreview(live)).toBe(live)
+    expect(acPreview(ac)).toBe(ac)
+  })
+
   it('проверяет оформление приборов и вложенных полей по общему описанию', () => {
     for (const entry of catalog) {
       for (const key of entry.appearance ?? []) {
         expect(['inner', 'values'].includes(key) || Object.hasOwn(appearance, key), key).toBe(true)
       }
     }
-    const panel = newDashboard('dash-control')
-    const radar = panel.cells.find(cell => cell.key === 'radar')!
+    const panel = newDashboard('dash-custom')
+    // Legacy grids must still load and validate each field.
+    panel.cells.push({ id: 'legacy', key: 'radar', column: 1, row: 1, width: 1, height: 1, options: {} })
+    expect(validDashboard(panel)).toBe(true)
+    const radar = panel.cells[0]
     for (const [key, spec] of Object.entries(appearance)) {
       expect(en).toHaveProperty([spec.label])
       const options = { [key]: spec.default }
@@ -38,23 +75,110 @@ describe('каталог Ovelair', () => {
     resetAppearance(panel)
     expect(panel).toEqual({ panelStyle: 'lcd' })
   })
-  it('регистрирует 66 уникальных виджетов с валидными настройками', () => {
-    expect(catalog).toHaveLength(66)
+  it('регистрирует 77 уникальных виджетов с валидными настройками', () => {
+    expect(catalog).toHaveLength(77)
     expect(widgetByKey.size).toBe(catalog.length)
     for (const entry of catalog) {
       expect(validateWidgetOptions(entry.key, widgetDefaults(entry.key))).toBe(true)
     }
   })
 
-  it('создаёт 23 готовые панели и пустую панель с переводами и без пересечений', () => {
+  it('даёт обоим индикаторам перекрута общий начальный порог и пример падения усилия', () => {
+    for (const key of ['understeer', 'steering-force']) {
+      const entry = widgetByKey.get(key)!
+      expect(entry.category).toBe('Управление')
+      expect(entry.description).toContain('усилие')
+      expect(dashboardWidgets).toContain(entry)
+      expect(en).toHaveProperty([entry.title])
+      expect(en).toHaveProperty([entry.description])
+      for (const setting of entry.settings) expect(en).toHaveProperty([setting.label])
+      expect(widgetDefaults(key).slipStart).toBe(25)
+      for (const slipStart of [9, 61, '25']) expect(validateWidgetOptions(key, { slipStart })).toBe(false)
+      expect(validateWidgetOptions(key, { dropLimit: 20 })).toBe(true)
+    }
+    expect(widgetDefaults('understeer').span).toBe(960)
+    expect(validateWidgetOptions('understeer', { span: 0 })).toBe(false)
+    for (const data of [previewData(), cockpitSample()]) {
+      expect(data.sample?.excessSteeringPct).toBe(72)
+    }
+    expect(demoData(9950).sample?.excessSteeringPct).toBeGreaterThan(80)
+    expect(demoData(0).sample?.excessSteeringPct).toBeNull()
+  })
+
+  it('предлагает в конструкторе только данные машины', () => {
+    const panel = newDashboard('dash-custom')
+    const fields = dashboardWidgets.map(entry => entry.key)
+    for (const key of [
+      'position', 'intervals', 'radar', 'map', 'session', 'flags', 'mandatory-pits', 'conditions',
+      'delta', 'lap-times', 'sector', 'lap', 'progress', 'lap-forecast', 'tyre-sets', 'fuel-plan',
+    ]) {
+      expect(fields).not.toContain(key)
+      expect(addDashboardCell(panel, key)).toBeUndefined()
+    }
+    expect(panel.cells).toHaveLength(0)
+    expect(addDashboardCell(panel, 'fuel')).toBeTruthy()
+  })
+
+  it('создаёт 9 приборок, 23 сетки и пустую панель с переводами и без пересечений', () => {
     const panels = catalog.filter(entry => entry.category === 'Панели')
-    expect(panels).toHaveLength(24)
-    for (const { key, title, description } of panels) {
-      const panel = newDashboard(key)
-      expect(validDashboard(panel), key).toBe(true)
-      expect(panel.cells.length === 0, key).toBe(key === 'dash-custom')
+    expect(panels).toHaveLength(33)
+    expect(panels.filter(entry => entry.cockpit)).toHaveLength(9)
+    for (const { key, title, description, cockpit } of panels) {
       expect(en).toHaveProperty(title)
       expect(en).toHaveProperty([description])
+      expect(dashboardWidgets.some(w => w.key === key)).toBe(false)
+      if (cockpit) {
+        expect(widgetDefaults(key).page).toBe(4)
+        expect(isDashboard(key)).toBe(false)
+        expect(validateWidgetOptions(key, { page: 3, shiftAt: 96 })).toBe(true)
+        expect(validateWidgetOptions(key, { tcBorder: true, absBorder: false })).toBe(true)
+        expect(validateWidgetOptions(key, { tcBorderColor: '#41E4FF', absBorderColor: '#f52b83' })).toBe(true)
+        expect(validateWidgetOptions(key, { tcBorderColor: '#fff' })).toBe(false)
+        expect(validateWidgetOptions(key, { absBorderColor: '#12345z' })).toBe(false)
+        for (const assistBorderWidth of [1, 3, 8]) expect(validateWidgetOptions(key, { assistBorderWidth })).toBe(true)
+        for (const assistBorderWidth of [0, 9, '3']) expect(validateWidgetOptions(key, { assistBorderWidth })).toBe(false)
+        expect(validateWidgetOptions(key, { tcBorder: 'true' })).toBe(false)
+        expect(validateWidgetOptions(key, { absBorder: 1 })).toBe(false)
+        for (const page of [5, -1, 1.5]) expect(validateWidgetOptions(key, { page })).toBe(false)
+        for (const shiftAt of [69, 101]) expect(validateWidgetOptions(key, { shiftAt })).toBe(false)
+        continue
+      }
+      const panel = newDashboard(key)
+      expect(validDashboard(panel), key).toBe(true)
+      for (const cell of panel.cells) expect(dashboardWidgets, key).toContain(widgetByKey.get(cell.key))
+      expect(panel.cells.length === 0, key).toBe(key === 'dash-custom')
+    }
+  })
+
+  it('разделяет пороги шин у панелей и сохраняет настройки отдельных виджетов', () => {
+    const grid = newDashboard('dash-tyres')
+    expect(grid.cells.find(c => c.key === 'pressure')?.options).toMatchObject({ lowPsi: 26, highPsi: 27 })
+    expect(grid.cells.find(c => c.key === 'tyre-temp')?.options).toMatchObject({ lowC: 70, highC: 100 })
+    expect(widgetDefaults('pressure')).toMatchObject({ lowPsi: 0, highPsi: 0 })
+    expect(widgetDefaults('tyre-temp')).toMatchObject({ lowC: 0, highC: 0 })
+    expect(validateWidgetOptions('dash-apex', { lowPsi: 25.9, highPsi: 0, lowC: 0, highC: 95 })).toBe(true)
+    const invalid: Options[] = [{ lowPsi: 27 }, { highPsi: 51 }, { lowC: -1 }, { highC: 181 },
+      { lowC: 95, highC: 95 }, { lowPsi: '25' }, { highC: NaN }]
+    for (const options of invalid) {
+      expect(validateWidgetOptions('dash-apex', options)).toBe(false)
+    }
+  })
+
+  it('разделяет пороги тормозов по осям и сохраняет старый верхний порог ячейки', () => {
+    const defaults = { frontBrakeLowC: 300, frontBrakeHighC: 650, rearBrakeLowC: 250, rearBrakeHighC: 600 }
+    for (const key of ['dash-tyres', 'dash-endurance-pro', 'dash-braking', 'dash-battle']) {
+      expect(newDashboard(key).cells.find(c => c.key === 'brake-temp')?.options).toMatchObject(defaults)
+    }
+    expect(brakeCellOptions({ highC: 510, rearBrakeHighC: 490 })).toMatchObject({
+      frontBrakeHighC: 510, rearBrakeHighC: 490,
+    })
+    expect(widgetDefaults('brake-temp')).toEqual({ highC: 0 })
+    for (const key of ['dash-apex', 'dash-thermal', 'brake-temp']) {
+      expect(validateWidgetOptions(key, { ...defaults, frontBrakeLowC: 0, rearBrakeHighC: 0 })).toBe(true)
+      expect(validateWidgetOptions(key, { frontBrakeLowC: 650 })).toBe(false)
+      expect(validateWidgetOptions(key, { rearBrakeHighC: 240 })).toBe(false)
+      expect(validateWidgetOptions(key, { rearBrakeLowC: -1 })).toBe(false)
+      expect(validateWidgetOptions(key, { frontBrakeHighC: 1201 })).toBe(false)
     }
   })
 
@@ -101,10 +225,22 @@ describe('каталог Ovelair', () => {
     expect(first.trackPath?.points.length).toBeGreaterThan(20)
   })
 
-  it('показывает отдельные и совместные срабатывания TC и ABS', () => {
+  it('предпросмотр показывает выбранную подсветку или единственную включённую', () => {
+    const both = { tcBorder: true, absBorder: true }
+    expect(cockpitSample(both)).toMatchObject({ tcActive: true, absActive: false })
+    expect(cockpitSample(both, 'absActive')).toMatchObject({ tcActive: false, absActive: true })
+    expect(cockpitSample({ absBorder: true })).toMatchObject({ tcActive: false, absActive: true })
+    expect(cockpitSample({ tcBorder: true }, 'absActive')).toMatchObject({ tcActive: true, absActive: false })
+  })
+
+  it('в деморежиме TC и ABS срабатывают по отдельности', () => {
     expect([demoData(800).tcActive, demoData(800).absActive]).toEqual([true, false])
     expect([demoData(2200).tcActive, demoData(2200).absActive]).toEqual([false, true])
-    expect([demoData(3600).tcActive, demoData(3600).absActive]).toEqual([true, true])
+    expect([demoData(3600).tcActive, demoData(3600).absActive]).toEqual([true, false])
+    for (let ms = 0; ms < 4800; ms += 40) {
+      const sample = demoData(ms)
+      expect(sample.tcActive && sample.absActive).toBe(false)
+    }
     expect([demoData(4800).tcActive, demoData(4800).absActive]).toEqual([false, false])
   })
 })

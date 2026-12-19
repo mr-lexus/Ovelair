@@ -1,4 +1,4 @@
-ACC Ovelair — third-party notices
+Ovelair — third-party notices
 
 License declarations of Windows build dependencies and accompanying license texts. Source links point to upstream packages.
 

@@ -13,6 +13,20 @@ export type MapCar = RadarCar & { player: boolean }
 export type Corners = [number | null, number | null, number | null, number | null]
 
 export type Metrics = {
+  ac?: {
+    udp: boolean
+    plugin: boolean
+    tcLimitPct: number | null
+    absLimitPct: number | null
+    brakeBiasPct: number | null
+    engineBrake: number | null
+    compound: string
+    stintLap: number | null
+    gripPct: number | null
+    windMs: number | null
+    peakBrakeC: Corners
+    lapPeakBrakeC: Corners
+  }
   suspensionMm?: Corners | null
   slipRatio?: Corners | null
   coolantC?: number | null
@@ -28,6 +42,7 @@ export type Metrics = {
   brake: number | null
   clutch: number | null
   steering: number | null
+  excessSteeringPct?: number | null
   fuelLiters: number | null
   fuelPerLap: number | null
   fuelLaps: number | null

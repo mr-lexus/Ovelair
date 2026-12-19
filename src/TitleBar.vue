@@ -19,7 +19,7 @@ onBeforeUnmount(() => unlisten?.())
 
 <template>
   <div class="title-bar">
-    <div class="caption" data-tauri-drag-region><img :src="brandMark" alt="" width="23" height="23" data-tauri-drag-region />ACC Ovelair</div>
+    <div class="caption" data-tauri-drag-region><img :src="brandMark" alt="" width="23" height="23" data-tauri-drag-region />Ovelair</div>
     <template v-if="win">
     <button type="button" :aria-label="vt('Свернуть')" :title="vt('Свернуть')" @click="win.minimize()">—</button>
     <button type="button" :aria-label="maximized ? vt('Восстановить') : vt('Развернуть')"

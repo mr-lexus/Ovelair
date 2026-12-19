@@ -4,9 +4,10 @@ import Scene from './Scene.vue'
 import HudImage from './HudImage.vue'
 import { activeGuideLayout, newLayout, setGuidePreset, type HudTheme, type Telemetry, type View } from './model'
 import { makeWidget } from './layout-presets'
+import { isCockpit } from './widgets/catalog'
 import type { Units } from './widgets/telemetry-types'
 
-const props = defineProps<{ widgetKey: string; data: Telemetry; units: Units; theme?: HudTheme; scale?: number; guideNudge?: number; sampleWidget?: ReturnType<typeof makeWidget> }>()
+const props = defineProps<{ widgetKey: string; data: Telemetry; units: Units; theme?: HudTheme; scale?: number; guideNudge?: number; page?: number; sampleWidget?: ReturnType<typeof makeWidget> }>()
 const guide = computed(() => {
   const key = props.widgetKey
   if (key !== 'grid' && key !== 'gates' && key !== 'markers') return
@@ -24,7 +25,13 @@ const guide = computed(() => {
 const assists = newLayout('Пример').widgets
 assists[0].at = { x: 0.5, y: 0.5 }
 assists[0].lamps.forEach((lamp) => { lamp.idle = true })
-const widget = computed(() => props.sampleWidget ?? makeWidget(props.widgetKey, { x: 0.5, y: 0.5 }, 'gallery-preview'))
+const widget = computed(() => {
+  if (props.sampleWidget) return props.sampleWidget
+  const sample = makeWidget(props.widgetKey, { x: 0.5, y: 0.5 }, 'gallery-preview')
+  if (sample.key === 'understeer') sample.options.span = 420
+  if (props.page !== undefined && isCockpit(props.widgetKey)) sample.options.page = props.page
+  return sample
+})
 </script>
 
 <template>

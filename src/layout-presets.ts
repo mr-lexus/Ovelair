@@ -1,11 +1,12 @@
 import { vt } from './i18n'
+import { displayWidgets } from './bridge'
 import { newLayout, type Extra, type GuidePreset, type Layout, type Point } from './model'
 import { widgetByKey, widgetDefaults } from './widgets/catalog'
 import { isDashboard, newDashboard } from './widgets/dashboard'
 import { addons, createAddon } from './widgets/addons'
 
 export function widgetTitle(key: string) {
-  return vt(widgetByKey.get(key)?.title ?? addons.get(key)?.title) || key
+  return vt(displayWidgets.value.get(key)?.title ?? addons.get(key)?.title) || key
 }
 
 export function makeWidget(key: string, at: Point, id: string = crypto.randomUUID()): Extra {
@@ -34,7 +35,7 @@ export function addWidget(layout: Layout, key: string): string {
   )
   const at = slots.find((slot) => occupied.every((widget) =>
     Math.abs(slot.x - widget.at.x) > 0.12 || Math.abs(slot.y - widget.at.y) > 0.12))
-  const widget = makeWidget(key, at ?? { x: 0.5, y: 0.5 })
+  const widget = makeWidget(key, key === 'understeer' || !at ? { x: 0.5, y: 0.5 } : at)
   layout.extras = [...(layout.extras ?? []), widget]
   return widget.id
 }

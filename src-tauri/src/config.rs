@@ -162,6 +162,12 @@ fn valid_widgets(layout: &Value) -> bool {
                     && w["key"].is_string()
                     && w["options"].is_object()
                     && acc_overlay::hud::valid_appearance(w)
+                    && (!w["key"].as_str().is_some_and(acc_overlay::hud::is_cockpit) ||
+                        (acc_overlay::hud::valid_cockpit_limits(&w["options"])
+                        && w["options"].get("page").is_none_or(|v| v.as_u64().is_some_and(|n| n < acc_overlay::hud::COCKPIT_PAGES.len() as u64))
+                        && w["options"].get("tcBorder").is_none_or(Value::is_boolean)
+                        && w["options"].get("absBorder").is_none_or(Value::is_boolean)
+                        && w["options"].get("shiftAt").is_none_or(|v| v.as_u64().is_some_and(|n| (70..=100).contains(&n)))))
                     && w.get("enabled").is_none_or(Value::is_boolean)
                     && w.get("scale").is_none_or(|v| between(v, 0.5, 2.0))
                     && w.get("opacity").is_none_or(|v| between(v, 0.15, 1.0))
@@ -199,6 +205,7 @@ fn valid_dashboard(value: &Value) -> bool {
             && widget_id(cell).is_some_and(|id| ids.insert(id))
             && cell["key"].as_str().is_some_and(|key| !key.is_empty() && !key.starts_with("dash-"))
             && acc_overlay::hud::valid_appearance(cell)
+            && (cell["key"] != "brake-temp" || acc_overlay::hud::valid_brake_limits(&cell["options"], true))
             && cell["options"].as_object().is_some_and(|options| options.values().all(|v|
                 v.is_string() || v.is_boolean() || v.is_number()))
             && (row..row + height).all(|y| (column..column + width).all(|x| occupied.insert((x, y))))
@@ -269,6 +276,7 @@ fn valid_v2(v: &Value) -> bool {
     };
     v.get("locale").is_none_or(|locale| matches!(locale.as_str(), Some("ru" | "en")))
         && v["visibilityShortcut"].is_string()
+        && v.get("pageBindings").is_none_or(|b| crate::page_input::validate(b, &[]).is_ok())
         && v["hudEnabled"].is_boolean()
         && matches!(v["units"]["speed"].as_str(), Some("kmh" | "mph"))
         && matches!(v["units"]["pressure"].as_str(), Some("psi" | "kpa"))

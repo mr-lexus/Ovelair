@@ -1,6 +1,6 @@
 {
   "identifier": "desktop",
-  "description": "Local ACC Ovelair windows",
+  "description": "Local Ovelair windows",
   "windows": [
     "main",
     "overlay"

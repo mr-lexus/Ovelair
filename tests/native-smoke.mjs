@@ -125,7 +125,7 @@ try {
   await sleep(1700)
   const initialConnection = await main.locator('.connection').innerText()
   console.log(
-    'Actual ACC:',
+    'Simulator:',
     initialConnection,
     await main.locator('.car-name').innerText(),
   )
@@ -151,7 +151,7 @@ try {
     await expect(hud.locator('.toolbox')).toBeVisible()
     await expect.poll(() => win('inspect').visible).toBe(true)
     const target = win('game')
-    console.log('ACC client vs HUD', target)
+    console.log('Simulator client vs HUD', target)
     expect(target.rect).toEqual(target.game)
     win('game-minimize')
     try {
@@ -164,7 +164,7 @@ try {
     await expect.poll(() => win('game').gameMinimized).toBe(false)
     await hud.keyboard.press('Escape')
     await expect(hud.locator('.toolbox')).toHaveCount(0)
-    console.log('ACC minimize hides the editor and keeps its draft')
+    console.log('Minimizing the simulator hides the editor and keeps its draft')
   }
   await activateExistingInstance()
   await main.getByRole('switch', { name: 'Деморежим' }).click()

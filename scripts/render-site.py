@@ -1,44 +1,72 @@
 import json
+from collections import Counter
 from html import escape
 from pathlib import Path
 
 root = Path(__file__).resolve().parents[1]
 catalog = json.loads((root / 'test-results/site-catalog.json').read_text(encoding='utf-8'))
-repository = 'https://github.com/mr-lexus/ACCOvelair'
-pages = 'https://mr-lexus.github.io/ACCOvelair/'
-tag = 'v0.4.1-beta.1'
-installer_version = tag.removeprefix('v').split('-', 1)[0]
-download = f'{repository}/releases/download/{tag}/ACC-Ovelair_{installer_version}_x64-setup.exe'
-first_widgets = ('dash-formula', 'dash-analog', 'dash-gt-elite', 'dash-lcd')
+repository = 'https://github.com/mr-lexus/Ovelair'
+pages = 'https://mr-lexus.github.io/Ovelair/'
+version = json.loads((root / 'package.json').read_text(encoding='utf-8'))['version']
+release = f'{repository}/releases/tag/v{version}'
+download = f'{repository}/releases/download/v{version}/Ovelair_{version.split("-")[0]}_x64-setup.exe'
+showcase = ('dash-apex', 'dash-orbit', 'dash-strada')
+first_widgets = ('dash-vector', 'radar', 'understeer', 'dash-apex', 'map', 'inputs',
+                 'dash-orbit', 'dash-strada', 'dash-pulse', 'dash-prism', 'dash-duel', 'dash-stint', 'dash-thermal')
 
 
 def render(lang):
     t = json.loads((root / f'scripts/site-{lang}.json').read_text(encoding='utf-8'))
     prefix = '../' if lang == 'ru' else './'
-    other = 'en' if lang == 'ru' else 'ru'
-    categories = dict.fromkeys((entry['category'], entry['categoryName']) for entry in catalog[lang])
-    filter_options = ''.join(
-        f'<option value="{escape(category)}">{escape(name)}</option>'
-        for category, name in categories
+    canonical = pages + ('ru/' if lang == 'ru' else '')
+    entries = catalog[lang]
+    counts = Counter(item['category'] for item in entries)
+    categories = {item['category']: item['categoryName'] for item in entries}
+    categories = {'': t['all'], 'Панели': categories['Панели'], **categories}
+    counts[''] = len(entries)
+    filters = ''.join(
+        f'<button type="button" aria-pressed="{str(not key).lower()}" data-filter="{escape(key)}">'
+        f'{escape(name)} <span>{counts[key]}</span></button>'
+        for key, name in categories.items()
+    )
+
+    def media(stem):
+        for extension in ('mp4', 'jpg'):
+            if not (root / 'docs' / f'media/{stem}.{extension}').is_file():
+                raise FileNotFoundError(f'{stem}.{extension}')
+        return prefix + 'media/' + stem
+
+    def player(src, title, hero=False):
+        size = 'width="1080" height="544" fetchpriority="high"' if hero else 'width="400" height="232" loading="lazy"'
+        return f'''<button class="player" type="button" disabled aria-pressed="false" aria-label="{t['animate']} · {title}">
+          <img src="{src}.jpg" {size} alt="" decoding="async">
+          <video data-src="{src}.mp4" muted loop playsinline preload="none" aria-hidden="true"></video>
+          <span class="play-icon" aria-hidden="true"></span>
+        </button>'''
+
+    by_key = {entry['key']: entry for entry in entries}
+    hero_buttons = ''.join(
+        f'<button type="button" aria-pressed="{str(i == 0).lower()}" data-panel="{media(lang + "-" + key)}" '
+        f'data-ac="{media(lang + "-ac-" + key)}">'
+        f'{escape(by_key[key]["title"])}</button>'
+        for i, key in enumerate(showcase)
     )
     cards = []
     priority = {key: rank for rank, key in enumerate(first_widgets)}
-    for entry in sorted(catalog[lang], key=lambda widget: priority.get(widget['key'], len(priority))):
-        stem = f'media/widgets/{lang}-{entry["key"]}'
-        for extension in ('mp4', 'jpg'):
-            if not (root / 'docs' / f'{stem}.{extension}').is_file():
-                raise FileNotFoundError(f'{stem}.{extension}')
+    for entry in sorted(entries, key=lambda widget: priority.get(widget['key'], len(priority))):
+        key = entry['key']
+        src = media(f'widgets/{lang}-{key}')
+        ac = media(f'widgets/{lang}-ac-{key}') if entry['acClip'] else ''
         title = escape(entry['title'])
-        cards.append(
-            f'<li class="widget" data-key="{entry["key"]}" data-category="{escape(entry["category"])}">\n'
-            f'  <button class="widget-visual" type="button" disabled aria-pressed="false" aria-label="{escape(t["animate"])} · {title}">\n'
-            f'    <img src="{prefix}{stem}.jpg" width="400" height="232" alt="" loading="lazy" decoding="async">\n'
-            f'    <video data-src="{prefix}{stem}.mp4" width="400" height="232" muted loop playsinline preload="none" aria-hidden="true"></video>\n'
-            f'    <span class="preview-icon" aria-hidden="true"></span>\n'
-            f'  </button>\n'
-            f'  <div class="widget-text"><h3>{title}</h3><p>{escape(entry["description"])}</p></div>\n'
-            f'</li>'
-        )
+        description = escape(entry['description'])
+        ac_text = ''
+        if title != escape(entry['acTitle']) or description != escape(entry['acDescription']):
+            ac_text = f''' data-ac-title="{escape(entry['acTitle'])}" data-ac-description="{escape(entry['acDescription'])}"'''
+        badge = f'<span class="pages">{t["pages"]}</span>' if entry['cockpit'] else ''
+        cards.append(f'''<li class="widget" data-key="{key}" data-category="{escape(entry['category'])}" data-ac="{ac}"{ac_text}>
+        {player(src, title)}
+        <div class="widget-text">{badge}<h3>{title}</h3><p>{description}</p></div>
+      </li>''')
     steps = ''.join(f'<li><h3>{escape(heading)}</h3><p>{escape(body)}</p></li>' for heading, body in t['steps'])
     faq = ''.join(f'<details><summary>{escape(q)}</summary><p>{escape(a)}</p></details>' for q, a in t['faq'])
     return f'''<!doctype html>
@@ -46,55 +74,80 @@ def render(lang):
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <title>ACC Ovelair · {escape(t['label'])}</title>
-  <meta name="description" content="{escape(t['lead'])}">
-  <link rel="canonical" href="{pages + ('ru/' if lang == 'ru' else '')}">
+  <title>Ovelair · {t['label']}</title>
+  <meta name="description" content="{t['lead']}">
+  <meta name="theme-color" content="#0b0d10">
+  <meta property="og:title" content="Ovelair · {t['label']}">
+  <meta property="og:image" content="{pages}media/{lang}-workspace.jpg">
+  <meta property="og:url" content="{canonical}">
+  <link rel="canonical" href="{canonical}">
   <link rel="alternate" hreflang="en" href="{pages}">
   <link rel="alternate" hreflang="ru" href="{pages}ru/">
   <link rel="icon" href="{prefix}media/mark.png">
-  <link rel="stylesheet" href="{prefix}site.css">
-  <script type="module" src="{prefix}catalog.js"></script>
+  <link rel="stylesheet" href="{prefix}site.css?v={version}">
+  <script type="module" src="{prefix}catalog.js?v={version}"></script>
 </head>
-<body>
-  <header class="site-head"><div class="wrap">
-    <a class="wordmark" href="./"><img src="{prefix}media/mark.png" width="32" height="32" alt="">ACC Ovelair</a>
+<body data-action="{t['animate']}">
+  <header id="top"><div class="wrap bar">
+    <a class="wordmark" href="./"><img src="{prefix}media/mark.png" width="36" height="36" alt="">Ovelair</a>
     <nav aria-label="{t['nav']}">
-      <a href="#widgets">{t['library']}</a><a href="#start">{t['help']}</a>
-      <a class="language" href="{t['other']}" lang="{other}" hreflang="{other}">{t['language']}</a>
+      <a href="#widgets">{t['library']}</a><a href="#start">{t['help']}</a><a class="repo" href="{repository}">GitHub ↗</a>
+      <a class="lang" href="{t['other']}" hreflang="{t['language'].lower()}">{t['language']}</a>
     </nav>
   </div></header>
   <main>
-    <div class="hero wrap">
-      <div class="hero-copy">
-        <h1>ACC Ovelair</h1><p>{t['lead']}</p>
-        <a class="download" href="{download}">{t['download']} <span aria-hidden="true">↓</span></a>
-        <p class="platform">x64 · <a href="{repository}/releases/tag/{tag}">{tag.removeprefix('v')}</a></p>
+    <section class="hero"><div class="wrap hero-grid">
+      <div class="intro">
+        <p class="kicker">{t['eyebrow']}</p><h1>Ovelair</h1>
+        <p class="lead">{t['lead']}</p>
+        <a class="download" href="{download}"><svg width="20" height="20" aria-hidden="true" viewBox="0 0 20 20" fill="currentColor"><path d="M1 1h8.4v8.4H1zm9.6 0H19v8.4h-8.4zM1 10.6h8.4V19H1zm9.6 0H19V19h-8.4z"/></svg>{t['download']}</a>
+        <div class="release">{t['free']} · x64 · <a href="{release}" title="{t['release']}">v{version} ↗</a></div>
       </div>
-      <img class="hero-shot" src="{prefix}media/{lang}-workspace.jpg" width="1120" height="750" alt="{t['preview']}" fetchpriority="high">
-    </div>
-    <section id="widgets" class="catalog-section" aria-labelledby="catalog-heading"><div class="wrap">
-      <div class="catalog-head">
-        <h2 id="catalog-heading">{t['library']}</h2>
-        <div class="filters" hidden>
-          <label><span class="sr-only">{t['search']}</span><input type="search" id="widget-search" placeholder="{t['search']}" autocomplete="off" aria-controls="widget-list"></label>
-          <label><span class="sr-only">{t['category']}</span><select id="widget-category" aria-controls="widget-list"><option value="">{t['all']}</option>{filter_options}</select></label>
-          <button class="reset" type="button" id="reset-filters" disabled>{t['reset']}</button>
-          <output id="widget-count" aria-live="polite" for="widget-search widget-category">{len(cards)}</output>
+      <div class="showcase">
+        <div class="demo-label"><span>{t['demo']}</span>
+          <div class="demo-games" role="group" aria-label="{t['game']}" hidden>
+            <button type="button" data-game="ac" aria-label="Assetto Corsa" aria-pressed="false">AC</button>
+            <button type="button" data-game="acc" aria-label="Assetto Corsa Competizione" aria-pressed="true">ACC</button>
+          </div>
+        </div>
+        {player(media(lang + '-dash-apex'), escape(by_key['dash-apex']['title']), True)}
+        <div class="panel-switch" role="group" aria-label="{t['select']}" hidden>{hero_buttons}</div>
+      </div>
+    </div></section>
+    <section id="widgets" class="wrap library">
+      <div class="heading"><h2>{t['library']} <output id="widget-count" aria-live="polite">{len(entries)}</output></h2>
+        <div class="games" role="group" aria-label="{t['game']}" hidden>
+          <button type="button" data-game="ac" aria-pressed="false">Assetto Corsa</button>
+          <button type="button" data-game="acc" aria-pressed="true"><span>Assetto Corsa </span>Competizione</button>
         </div>
       </div>
-      <p id="empty-results" hidden>{t['empty']}</p>
-      <ul id="widget-list" class="widget-list">{chr(10).join(cards)}</ul>
-    </div></section>
-    <section id="start" class="help-section"><div class="wrap help-grid">
-      <div><h2>{t['start']}</h2><ol class="steps">{steps}</ol></div>
-      <div class="faq"><h2>{t['faqTitle']}</h2>{faq}
-        <p><a href="{repository}/issues">{t['issues']}</a></p>
+      <div class="filters" hidden>
+        <div class="tools">
+          <p class="hint"><span>{t['hint']}</span><span>{t['tap']}</span></p>
+          <label class="search"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><circle cx="10" cy="10" r="7"/><path d="m15 15 6 6"/></svg>
+          <input type="search" id="widget-search" placeholder="{t['search']}" aria-label="{t['search']}" autocomplete="off"></label>
+        </div>
+        <div class="categories" role="group" aria-label="{t['category']}">{filters}</div>
       </div>
+      <div id="empty-results" hidden><p>{t['empty']}</p><button id="reset-filters">{t['reset']}</button></div>
+      <ul id="widget-list">{chr(10).join(cards)}</ul>
+      <a class="back" href="#widgets">↑ {t['library']}</a>
+    </section>
+    <section id="start"><div class="wrap">
+      <h2>{t['start']}</h2>
+      <div class="setup">
+        <ol class="steps">{steps}</ol>
+        <a href="{prefix}media/{lang}-workspace.jpg"><img src="{prefix}media/{lang}-workspace.jpg" width="1120" height="750" alt="{t['preview']}" loading="lazy"></a>
+      </div>
+      <aside><h3>{t['plugin']}</h3><p>{t['pluginText']}</p>
+        <a href="{repository}/tree/main/assetto-corsa/apps/python/Ovelair">{t['pluginLink']} ↗</a></aside>
+      <div class="faq"><div><h2>{t['faqTitle']}</h2><a href="{repository}#readme">{t['guide']} ↗</a></div><div>{faq}</div></div>
     </div></section>
   </main>
-  <footer><div class="wrap"><span>ACC Ovelair</span><nav aria-label="{t['project']}">
-    <a href="{repository}">GitHub</a><a href="{repository}/blob/main/LICENSE">Apache-2.0</a>
-  </nav></div></footer>
+  <footer><div class="wrap bar"><a class="wordmark" href="#top"><img src="{prefix}media/mark.png" width="32" height="32" alt="">Ovelair</a>
+    <nav aria-label="{t['project']}"><a href="{repository}/issues">{t['issues']}</a>
+    <a href="{repository}">GitHub</a><a href="{repository}/blob/main/LICENSE">Apache-2.0</a></nav>
+  </div></footer>
 </body>
 </html>
 '''

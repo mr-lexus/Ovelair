@@ -178,12 +178,15 @@ impl Content<'_> {
     }
     pub(super) fn corners(&self, p: &mut Painter) -> Result<()> {
         let key = self.key;
+        let peaks = key == "brake-life" && self.is_ac();
         let k = match key {
             "pressure" => "pressurePsi",
             "tyre-temp" => "tyreTempC",
             "brake-temp" => "brakeTempC",
             "wheel-slip" => "slipRatio",
             "suspension" => "suspensionMm",
+            _ if peaks && self.option("part") == "discs" => "lapPeakBrakeC",
+            _ if peaks => "peakBrakeC",
             _ if self.option("part") == "discs" => "discMm",
             _ => "padMm",
         };
@@ -192,6 +195,7 @@ impl Content<'_> {
             "pressure" if kpa => "kPa",
             "pressure" => "psi",
             "wheel-slip" => "%",
+            _ if peaks => self.temp_unit(),
             "brake-life" | "suspension" => self.tr("мм"),
             _ => self.temp_unit(),
         };
@@ -223,27 +227,40 @@ impl Content<'_> {
             true,
         )?;
         for (i, name) in ["ЛП", "ПП", "ЛЗ", "ПЗ"].iter().enumerate() {
-            let val = self.s()[k][i].as_f64();
+            let source = if peaks { &self.s()["ac"] } else { self.s() };
+            let val = source[k][i].as_f64();
             let x = if i % 2 == 0 { 7. } else { mid + 14. };
             let y = self.y + (i / 2) as f32 * 38.;
-            let hot = val.is_some_and(|v| match key {
+            let reading = self.wheel_value(key, i).or(val);
+            let hot = reading.is_some_and(|v| match key {
                 "pressure" => self.n("highPsi") > 0. && v > self.n("highPsi"),
                 "wheel-slip" => v.abs() * 100. >= self.n("limit"),
                 "tyre-temp" | "brake-temp" => self.n("highC") > 0. && v > self.n("highC"),
                 _ => false,
             });
-            let cold = val.is_some_and(|v| match key {
+            let cold = reading.is_some_and(|v| match key {
                 "pressure" => self.n("lowPsi") > 0. && v < self.n("lowPsi"),
-                "brake-life" => self.n("minMm") > 0. && v < self.n("minMm"),
+                "tyre-temp" => self.n("lowC") > 0. && v < self.n("lowC"),
+                "brake-life" if !peaks => self.n("minMm") > 0. && v < self.n("minMm"),
                 _ => false,
             });
             let value = match key {
                 "pressure" if kpa => self.fmt(val.map(|v| v * 6.894757), 0),
                 "wheel-slip" => self.fmt(val.map(|v| v * 100.), 1),
+                _ if peaks => self.temperature(val),
                 "tyre-temp" | "brake-temp" => self.temperature(val),
                 _ => self.fmt(val, 1),
             };
-            let (bg, fg) = if hot {
+            let monitored = self.in_panel && matches!(key, "pressure" | "tyre-temp" | "brake-temp");
+            let signal = if monitored { self.wheel_color(key, i) } else { None };
+            let (bg, fg) = if monitored {
+                match signal {
+                    Some(HOT) => (0x4c1e29, HOT),
+                    Some(BLUE) => (0x173958, BLUE),
+                    Some(GOOD) => (TILE, GOOD),
+                    _ => (TILE, self.ink),
+                }
+            } else if hot {
                 (0x4c2b19, WARN)
             } else if cold {
                 (0x173958, BLUE)
@@ -251,7 +268,7 @@ impl Content<'_> {
                 (TILE, self.ink)
             };
             self.inner(p, bg, |p, c| {
-                p.rounded(x, y, width, 35., 4., if hot || cold { bg } else { c })
+                p.rounded(x, y, width, 35., 4., if bg != TILE { bg } else { c })
             });
             if labels {
                 p.text(
@@ -267,6 +284,9 @@ impl Content<'_> {
                 )?;
             }
             let size = if value.chars().count() > 5 { 14. } else { 18. };
+            // Even in Retro LCD, preserve the colour of the wheel signal.
+            let lcd = p.lcd;
+            p.lcd = lcd && signal.is_none();
             p.text(
                 &value,
                 x,
@@ -278,6 +298,7 @@ impl Content<'_> {
                 true,
                 true,
             )?;
+            p.lcd = lcd;
             if key == "suspension" && self.opts["showScale"] != false {
                 if let Some(v) = val {
                     let travel = self.n("travel").max(1.);

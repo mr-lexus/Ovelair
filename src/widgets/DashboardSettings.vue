@@ -3,7 +3,8 @@ import { vt } from '../i18n'
 import { computed, ref } from 'vue'
 import type { Options } from './addons'
 import type { Extra, HudTheme } from '../model'
-import { panelStyles, widgetByKey } from './catalog'
+import { panelStyles } from './catalog'
+import { widgetTitle } from '../layout-presets'
 import { addDashboardCell, dashboardRows, dashboardWidgets, fits, type Dashboard, type DashboardCell } from './dashboard'
 import WidgetOptions from './WidgetOptions.vue'
 
@@ -79,15 +80,15 @@ function remove() {
           :style="{ gridRow: row, gridColumn: column }" @dragover.prevent @drop.prevent="drop(column, row)" />
       </template>
       <button v-for="item in dashboard.cells" :key="item.id" type="button" draggable="true"
-        :aria-pressed="item.id === selected" :title="vt(widgetByKey.get(item.key)?.title)"
+        :aria-pressed="item.id === selected" :title="widgetTitle(item.key)"
         :style="{ gridRow: item.row + '/ span ' + item.height, gridColumn: item.column + '/ span ' + item.width }"
         @click="selected = item.id" @keydown="nudge($event, item)" @dragover.prevent @drop.prevent="drop(item.column, item.row)"
         @dragstart="(e) => { selected = item.id; dragged = item.id; e.dataTransfer?.setData('text/plain', item.id) }"
-        @dragend="dragged = ''">{{ vt(widgetByKey.get(item.key)?.title) }}</button>
+        @dragend="dragged = ''">{{ widgetTitle(item.key) }}</button>
     </div>
     <div class="dashboard-add">
       <select v-model="choice" :aria-label="vt('Поле для добавления')">
-        <option v-for="entry in dashboardWidgets" :key="entry.key" :value="entry.key">{{ vt(entry.title) }}</option>
+        <option v-for="entry in dashboardWidgets" :key="entry.key" :value="entry.key">{{ widgetTitle(entry.key) }}</option>
       </select>
       <button type="button" @click="add">{{ vt('Добавить поле') }}</button>
     </div>

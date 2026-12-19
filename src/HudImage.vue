@@ -4,6 +4,8 @@ import { locale } from './i18n'
 import type { HudTheme, Widget, Telemetry } from './model'
 import type { Units } from './widgets/telemetry-types'
 import { snapshot, type Snapshot } from './hud-preview'
+import { originalAc } from './bridge'
+import { acPreview } from './widgets/ac'
 
 const props = defineProps<{
   widgets: Widget[]; data: Telemetry; theme?: HudTheme; units?: Units; grid?: boolean
@@ -16,7 +18,8 @@ const loading = shallowRef(false)
 const request = computed(() => ({
   scene: { widgets: props.tile ? props.widgets.map(w => ({ ...w, at: { x: .5, y: .5 } })) : props.widgets,
     theme: props.theme ?? 'classic', units: props.units, locale: locale.value, editing: !!props.editing, grid: !!props.grid },
-  width: props.tile ? 1 : props.width, height: props.tile ? 1 : props.height, scale: props.scale, tile: !!props.tile, data: props.data,
+  width: props.tile ? 1 : props.width, height: props.tile ? 1 : props.height, scale: props.scale, tile: !!props.tile,
+  data: originalAc.value ? acPreview(props.data) : props.data,
 }))
 let generation = 0
 let pending = false

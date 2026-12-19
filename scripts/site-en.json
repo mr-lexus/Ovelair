@@ -1,53 +1,47 @@
 {
-  "label": "HUD for Assetto Corsa Competizione",
-  "lead": "A Windows HUD for Assetto Corsa Competizione.",
-  "nav": "Site sections",
+  "label": "HUD for Assetto Corsa and Assetto Corsa Competizione",
+  "lead": "Build your own HUD for Assetto Corsa and Assetto Corsa Competizione. Place instruments over the game and switch dashboard pages from your wheel.",
+  "eyebrow": "Racing HUD for Windows",
+  "nav": "Navigation",
   "library": "Widgets",
-  "help": "Help",
+  "help": "Setup",
   "other": "./ru/",
   "language": "RU",
   "download": "Download for Windows",
-  "preview": "ACC Ovelair layout with a Formula dashboard, radar, and track map",
+  "free": "Free",
+  "release": "Release notes",
+  "preview": "Ovelair editor with an Apex GT dashboard, radar, track map and fuel plan",
+  "demo": "Dashboard demo",
+  "select": "Choose a dashboard",
   "search": "Find a widget",
   "category": "Widget category",
-  "all": "All categories",
+  "game": "Game",
+  "all": "All",
   "reset": "Reset",
-  "empty": "No widgets found. Try a different search or category.",
-  "animate": "Animation",
+  "empty": "No matches. Try a different search or category.",
+  "animate": "Play or pause demo",
+  "hint": "Hover over a card to see the instrument in action.",
+  "tap": "Tap an instrument to play or pause its demo.",
+  "pages": "5 pages",
   "start": "Quick start",
-  "faqTitle": "Frequently asked questions",
+  "guide": "User guide",
+  "faqTitle": "Tips and answers",
   "project": "Project",
   "issues": "Report a problem",
+  "plugin": "Module for the original Assetto Corsa",
+  "pluginText": "For radar, gaps, opponents on the map and lap validity, copy the Ovelair folder from assetto-corsa/apps/python in the installation directory to assettocorsa/apps/python in the game directory. Enable Ovelair in Options → General → UI Modules and start a new session.",
+  "pluginLink": "View the module on GitHub",
   "steps": [
-    [
-      "Install",
-      "Run the Windows x64 installer. ACC Ovelair needs Microsoft Edge WebView2 Runtime."
-    ],
-    [
-      "Set up the HUD",
-      "Open Dashboards, choose a template and select Customize. Pick a style and save your layout."
-    ],
-    [
-      "Open ACC",
-      "Launch the game in windowed or borderless mode and enter a session."
-    ]
+    ["Install Ovelair", "Run the Windows x64 installer. The editor requires Microsoft Edge WebView2 Runtime."],
+    ["Build a layout", "Pick a template in Dashboards. Add a radar and a delta timer, then save your layout. Try it in demo mode before driving."],
+    ["Head out on track", "Run one game at a time in windowed or borderless mode. Enter a session. Use Ctrl+Shift+F10 to edit over the game and Ctrl+Shift+F9 to toggle the HUD."]
   ],
   "faq": [
-    [
-      "What are the keyboard shortcuts?",
-      "Ctrl+Shift+F10 opens the overlay editor. Ctrl+Shift+F9 toggles HUD visibility. Both shortcuts can be changed in Settings."
-    ],
-    [
-      "Why is the HUD hidden?",
-      "Enter a session and switch to ACC. The HUD hides when the game is minimized or another window is active."
-    ],
-    [
-      "When does the track map appear?",
-      "Complete one valid lap after connecting, without entering the pits."
-    ],
-    [
-      "How do I set up guides?",
-      "Stop on a straight, open the overlay editor, and select Calibration. Adjust the guides from the cockpit."
-    ]
+    ["Do I need a module for Competizione?", "No. The desktop app is all you need for ACC. The main instruments in the original Assetto Corsa also work out of the box. Check UDP and the Ovelair module under Diagnostics in Settings."],
+    ["How do I switch pages from my wheel?", "Nine dashboards each have five pages. Start with the overview and cycle through chassis, brakes, tyres and fuel. Use PageUp and PageDown or assign wheel buttons in Settings."],
+    ["What do the steering warning lights mean?", "They light up when steering force drops in a loaded turn, the front tyres slip more than the rears and the car responds poorly to steering. This experimental estimate uses the game’s force feedback signal. Start at the default 25% threshold and compare it with what you feel as you unwind the wheel."],
+    ["Why is the HUD hidden?", "Check that the session is active and the game is in focus. Use one monitor in windowed or borderless mode. Close the editor and press Ctrl+Shift+F9 if the HUD is hidden."],
+    ["When will I see the track map?", "Complete a valid lap after connecting, without entering the pits. In the original AC, fuel estimates also require a full lap with fuel consumption enabled."],
+    ["How do I calibrate the guides?", "Stop on a straight. Set your usual camera position and field of view. Open the in-game editor, choose Calibration and align the guides with the edges of your car."]
   ]
 }

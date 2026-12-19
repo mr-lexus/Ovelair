@@ -1,5 +1,5 @@
 import type { Options } from './addons'
-import { validateWidgetOptions, widgetByKey, widgetDefaults } from './catalog'
+import { isCockpit, validateWidgetOptions, widgetByKey, widgetDefaults } from './catalog'
 
 export type DashboardCell = {
   id: string
@@ -13,11 +13,16 @@ export type DashboardCell = {
 export type Dashboard = { columns: number; cells: DashboardCell[] }
 
 export const dashboardRows = 6
-export const isDashboard = (key: string) => key.startsWith('dash-') && widgetByKey.has(key)
-export const dashboardWidgets = [...widgetByKey.values()].filter(({ key, category }) =>
-  category !== 'Габариты и помощь' && !isDashboard(key),
+export const isDashboard = (key: string) => key.startsWith('dash-') && widgetByKey.has(key) && !isCockpit(key)
+// Keep saved grids readable even when a field is now only offered as a standalone widget.
+const savedFields = [...widgetByKey.values()].filter(({ category }) =>
+  category !== 'Габариты и помощь' && category !== 'Панели',
 )
-const widgetKeys = new Set(dashboardWidgets.map(({ key }) => key))
+const widgetKeys = new Set(savedFields.map(({ key }) => key))
+export const dashboardWidgets = savedFields.filter(({ key, category }) =>
+  category === 'Управление' || (category === 'Состояние машины' && key !== 'tyre-sets') ||
+  ['fuel', 'fuel-estimate', 'pit-limiter'].includes(key),
+)
 type Slot = [key: string, column: number, row: number, width?: number, height?: number, options?: Options]
 const noTitle = { showTitle: false }
 const assistLights = { ...noTitle, showAssists: true }
@@ -35,8 +40,8 @@ const templates: Record<string, { columns: number; slots: Slot[] }> = {
     ['fuel', 2, 2, 1, 1, noTitle], ['speed-dial', 3, 1, 1, 2, noTitle],
   ] },
   'dash-formula': { columns: 4, slots: [
-    ['shift-lights', 1, 1, 4, 1, noTitle], ['gear', 1, 2, 1, 2, noTitle],
-    ['speed', 2, 2, 1, 1, noTitle], ['delta', 2, 3, 1, 1, noTitle], ['intervals', 3, 2, 2, 2, noTitle],
+    ['shift-lights', 1, 1, 4, 1, noTitle], ['speed', 1, 2, 1, 1, noTitle],
+    ['gear', 2, 2, 2, 2, noTitle], ['fuel', 1, 3], ['pedals', 4, 2, 1, 2, noTitle],
   ] },
   'dash-lcd': { columns: 3, slots: [
     ['rpm', 1, 1, 3, 1, noTitle], ['speed', 1, 2, 1, 1, noTitle],
@@ -46,16 +51,17 @@ const templates: Record<string, { columns: number; slots: Slot[] }> = {
     ['speed', 1, 1, 1, 1, noTitle], ['gear', 2, 1, 1, 1, noTitle], ['rpm', 3, 1, 2, 1, noTitle],
   ] },
   'dash-endurance-pro': { columns: 4, slots: [
-    ['position', 1, 1, 1, 1, { showGaps: false }], ['lap-forecast', 2, 1, 2], ['session', 4, 1],
-    ['fuel', 1, 2], ['fuel-plan', 2, 2, 2], ['mandatory-pits', 4, 2, 1, 1, { hideQuiet: false }],
+    ['fuel', 1, 1], ['fuel-estimate', 2, 1, 2], ['coolant', 4, 1],
+    ['pressure', 1, 2], ['tyre-temp', 2, 2], ['brake-temp', 3, 2], ['brake-life', 4, 2],
   ] },
   'dash-trainer': { columns: 4, slots: [
     ['control-pad', 1, 1, 2, 2, noTitle], ['inputs', 3, 1, 2, 1, { ...noTitle, assists: true }],
     ['rpm', 3, 2, 2, 1, assistLights],
   ] },
   'dash-control': { columns: 4, slots: [
-    ['radar', 1, 1, 2, 3, { ...noTitle, hideQuiet: false }], ['position', 3, 1, 1, 1, { showGaps: false }],
-    ['session', 4, 1], ['intervals', 3, 2, 2, 1, noTitle], ['flags', 3, 3, 2, 1, { ...noTitle, hideQuiet: false }],
+    ['rpm', 1, 1, 4, 1, assistLights],
+    ['electronics', 1, 2, 2], ['pedals', 3, 2, 2, 1, pedalBars],
+    ['damage', 1, 3, 2, 1, { hideQuiet: false }], ['coolant', 3, 3], ['fuel', 4, 3],
   ] },
   'dash-gt-pro': { columns: 3, slots: [['rpm', 1, 1, 3, 1, assistLights], ...gtFields] },
   'dash-sprint': { columns: 4, slots: [
@@ -66,38 +72,45 @@ const templates: Record<string, { columns: number; slots: Slot[] }> = {
     ['speed', 2, 2, 1, 1, noTitle], ['fuel', 2, 3], ['pedals', 1, 4, 2, 1, pedalBars],
   ] },
   'dash-qualifying': { columns: 4, slots: [
-    ['delta', 1, 1, 2], ['lap-times', 3, 1, 2], ['sector', 1, 2, 2], ['lap', 3, 2], ['session', 4, 2],
+    ['shift-lights', 1, 1, 4, 1, noTitle], ['steering', 1, 2, 2],
+    ['pedals', 3, 2, 2, 1, pedalBars], ['wheel-slip', 1, 3, 2], ['pressure', 3, 3, 2],
   ] },
   'dash-braking': { columns: 4, slots: [
     ['rpm', 1, 1, 2, 1, assistLights], ['pedals', 3, 1, 2, 1, pedalBars],
     ['inputs', 1, 2, 2], ['brake-temp', 3, 2], ['brake-life', 4, 2],
   ] },
-  'dash-battle': { columns: 4, slots: [
-    ['radar', 1, 1, 2, 2], ['position', 3, 1, 2], ['flags', 3, 2, 2, 1, { hideQuiet: false }],
+  'dash-battle': { columns: 3, slots: [
+    ['brake-temp', 1, 1], ['brake-life', 2, 1], ['brake-life', 3, 1, 1, 1, { part: 'discs' }],
+    ['pedals', 1, 2], ['inputs', 2, 2, 2, 1, { assists: true }],
   ] },
   'dash-endurance': { columns: 3, slots: [
-    ['session', 1, 1], ['fuel-estimate', 2, 1, 2], ['fuel', 1, 2], ['fuel-plan', 2, 2, 2],
+    ['fuel', 1, 1], ['fuel-estimate', 2, 1, 2],
+    ['coolant', 1, 2], ['damage', 2, 2, 2, 1, { hideQuiet: false }],
   ] },
   'dash-grip': { columns: 3, slots: [
-    ['pressure', 1, 1], ['tyre-temp', 2, 1], ['wheel-slip', 3, 1], ['conditions', 1, 2, 2], ['suspension', 3, 2],
+    ['pressure', 1, 1], ['tyre-temp', 2, 1], ['wheel-slip', 3, 1],
+    ['steering', 1, 2, 2], ['suspension', 3, 2],
   ] },
   'dash-pit': { columns: 4, slots: [
-    ['speed', 1, 1], ['pit-limiter', 2, 1, 2, 1, { hideQuiet: false }], ['mandatory-pits', 4, 1],
-    ['tyre-sets', 1, 2, 2], ['fuel-plan', 3, 2, 2],
+    ['speed', 1, 1], ['pit-limiter', 2, 1, 2, 1, { hideQuiet: false }], ['fuel', 4, 1],
+    ['pressure', 1, 2], ['brake-life', 2, 2], ['damage', 3, 2, 2, 1, { hideQuiet: false }],
   ] },
   'dash-track': { columns: 4, slots: [
-    ['map', 1, 1, 2, 2], ['sector', 3, 1, 2], ['progress', 3, 2, 2],
+    ['control-pad', 1, 1, 2, 2, noTitle], ['suspension', 3, 1, 2], ['wheel-slip', 3, 2, 2],
   ] },
   'dash-gt': { columns: 3, slots: [['rpm', 1, 1, 3, 1, noTitle], ...gtFields] },
   'dash-compact': { columns: 4, slots: [['speed', 1, 1, 1, 1, noTitle], ['gear', 2, 1, 1, 1, noTitle], ['rpm', 3, 1, 2, 1, noTitle]] },
-  'dash-practice': { columns: 3, slots: [['inputs', 1, 1, 2], ['delta', 3, 1], ['pedals', 1, 2], ['steering', 2, 2, 2]] },
+  'dash-practice': { columns: 3, slots: [['inputs', 1, 1, 2], ['steering-force', 3, 1], ['pedals', 1, 2], ['steering', 2, 2, 2]] },
   'dash-tyres': { columns: 3, slots: [['pressure', 1, 1], ['tyre-temp', 2, 1], ['brake-temp', 3, 1]] },
-  'dash-race': { columns: 3, slots: [['position', 1, 1], ['session', 2, 1], ['fuel-estimate', 3, 1], ['flags', 1, 2, 2], ['pit-limiter', 3, 2]] },
+  'dash-race': { columns: 3, slots: [
+    ['speed', 1, 1, 1, 1, noTitle], ['gear', 2, 1, 1, 1, noTitle], ['fuel', 3, 1],
+    ['coolant', 1, 2], ['electronics', 2, 2, 2],
+  ] },
   'dash-custom': { columns: 3, slots: [] },
 }
 
 function makeCell(...[key, column, row, width = 1, height = 1, options]: Slot): DashboardCell {
-  return { id: crypto.randomUUID(), key, column, row, width, height, options: { ...widgetDefaults(key), ...options } }
+  return { id: crypto.randomUUID(), key, column, row, width, height, options: { ...widgetDefaults(key, true), ...options } }
 }
 
 export function templateTitle(panelKey: string, fieldKey: string) {
@@ -123,7 +136,7 @@ export function fits(dashboard: Dashboard, cell: DashboardCell) {
 }
 
 export function addDashboardCell(dashboard: Dashboard, key: string) {
-  if (!widgetKeys.has(key)) return
+  if (!dashboardWidgets.some(entry => entry.key === key)) return
   const cell = makeCell(key, 1, 1)
   for (let row = 1; row <= dashboardRows; row++) {
     for (let column = 1; column <= dashboard.columns; column++) {

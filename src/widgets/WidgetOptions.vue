@@ -1,14 +1,17 @@
 <script setup lang="ts">
 import { vt } from '../i18n'
 import { computed } from 'vue'
-import { showTitle, widgetByKey } from './catalog'
+import { showTitle } from './catalog'
+import { displayWidgets } from '../bridge'
 import type { Options } from './addons'
 import type { Extra, HudTheme } from '../model'
 import WidgetAppearance from './WidgetAppearance.vue'
+import WheelThresholds from './WheelThresholds.vue'
 
 const props = defineProps<{ widgetKey: string; options: Options; widget?: Extra; panel?: Extra; theme?: HudTheme }>()
-const entry = computed(() => widgetByKey.get(props.widgetKey))
-const settings = computed(() => widgetByKey.get(props.widgetKey)?.settings ?? [])
+const entry = computed(() => displayWidgets.value.get(props.widgetKey))
+const sideLights = computed(() => props.widgetKey === 'understeer')
+const settings = computed(() => (entry.value?.settings ?? []).filter(s => !props.panel || s.key !== 'span'))
 
 function changeLabels(event: Event) {
   props.options.showTitle = showTitle(props.widgetKey, props.options)
@@ -17,11 +20,13 @@ function changeLabels(event: Event) {
 </script>
 
 <template>
-  <label><input type="checkbox" :checked="showTitle(widgetKey, options)"
+  <label v-if="!sideLights"><input type="checkbox" :checked="showTitle(widgetKey, options)"
     @change="options.showTitle = ($event.target as HTMLInputElement).checked" /> {{ vt('Показывать заголовок') }}</label>
   <label v-if="!entry || entry.appearance?.includes('labels')"><input type="checkbox" :checked="Boolean(options.labels ?? (widgetKey !== 'radar'))" @change="changeLabels" /> {{ vt(widgetKey === 'radar' ? 'Показывать дистанцию' : 'Показывать подписи') }}</label>
-  <WidgetAppearance v-if="entry" :entry="entry" :options="options" :widget="widget" :panel="panel" :theme="theme" />
-  <details v-if="settings.length" :open="!!panel">
+  <WidgetAppearance v-if="entry && !sideLights" :entry="entry" :options="options" :widget="widget" :panel="panel" :theme="theme" />
+  <WheelThresholds v-if="panel && ['pressure', 'tyre-temp', 'brake-temp'].includes(widgetKey)"
+    :options="options" :field="widgetKey" />
+  <details v-else-if="settings.length" :open="!!panel">
     <summary>{{ vt('Дополнительные настройки') }}</summary>
     <template v-for="setting in settings" :key="setting.key">
       <label v-if="setting.type === 'boolean'">

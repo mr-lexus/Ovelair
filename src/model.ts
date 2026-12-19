@@ -1,4 +1,5 @@
 import type { Locale } from './i18n'
+import { validPageBindings, type PageBindings } from './page-bindings'
 import { addons, type Options } from './widgets/addons'
 import { validateWidgetOptions } from './widgets/catalog'
 import { isDashboard, validDashboard, type Dashboard } from './widgets/dashboard'
@@ -69,6 +70,7 @@ export type Config = {
   locale?: Locale
   shortcut: string
   visibilityShortcut: string
+  pageBindings?: PageBindings
   hudEnabled: boolean
   units: Units
   activeLayoutId: string
@@ -92,10 +94,12 @@ export type Telemetry = {
   trackPath?: TrackPath | null
 }
 export type Frame = {
+  pageOffset: number
   telemetry: Telemetry
   editing: boolean
   demo: boolean
   gameAvailable: boolean
+  simulator: 'assettoCorsa' | 'competizione' | null
   aspect: number
   viewportWidth?: number
   hudVisible: boolean
@@ -103,6 +107,7 @@ export type Frame = {
   notice: string
 }
 export const initialFrame = (): Frame => ({
+  pageOffset: 0,
   telemetry: {
     phase: 'waiting',
     carModel: '',
@@ -116,6 +121,7 @@ export const initialFrame = (): Frame => ({
   editing: false,
   demo: false,
   gameAvailable: false,
+  simulator: null,
   aspect: 16 / 9,
   hudVisible: false,
   latencyP95Ms: null,
@@ -126,7 +132,7 @@ export const labels: Record<Signal, string> = {
   absActive: 'ABS',
 }
 export const phaseNames: Record<Telemetry['phase'], string> = {
-  waiting: 'Ожидание ACC',
+  waiting: 'Ожидание игры',
   live: 'На трассе',
   paused: 'Пауза',
   replay: 'Повтор',
@@ -406,6 +412,7 @@ export function parseConfig(raw: unknown): Config {
       (c.locale !== undefined && c.locale !== 'ru' && c.locale !== 'en') ||
       typeof c.shortcut !== 'string' ||
       typeof c.visibilityShortcut !== 'string' ||
+      (c.pageBindings !== undefined && !validPageBindings(c.pageBindings)) ||
       typeof c.hudEnabled !== 'boolean' ||
       !['kmh', 'mph'].includes(c.units?.speed) ||
       !['psi', 'kpa'].includes(c.units?.pressure) ||

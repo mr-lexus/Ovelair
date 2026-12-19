@@ -3,6 +3,9 @@ mod graphics;
 mod widgets;
 use base64::{Engine as _, engine::general_purpose::STANDARD};
 pub use graphics::GameSurface;
+
+// Page IDs are stored in user profiles. The overview follows fuel and is displayed first.
+pub const COCKPIT_PAGES: [&str; 5] = ["Шасси", "Тормоза", "Шины", "Топливо", "Обзор"];
 use graphics::{Painter, color};
 use serde::{Deserialize, Serialize};
 use serde_json::Value;
@@ -53,6 +56,7 @@ pub struct Cell {
 #[serde(default)]
 pub struct Scene {
     pub widgets: Vec<Widget>,
+    pub page_offset: u8,
     pub grid: bool,
     pub editing: bool,
     pub locale: String,
@@ -117,6 +121,46 @@ static APPEARANCE: LazyLock<HashMap<String, Value>> = LazyLock::new(|| {
     serde_json::from_str(include_str!("../../../src/widgets/appearance.json"))
         .expect("appearance settings")
 });
+
+pub fn is_cockpit(key: &str) -> bool {
+    CATALOG.get(key).is_some_and(|entry| entry["cockpit"].is_string())
+}
+
+// Brake settings are ordered in low/high pairs, front axle first.
+fn wheel_limits(key: &str, wheel: usize, options: &Value, cell: bool) -> Option<[f64; 2]> {
+    let brakes = key == "brake-temp";
+    let settings = &CATALOG[key][if brakes { "panelSettings" } else { "settings" }];
+    let start = if brakes && wheel >= 2 { 2 } else { 0 };
+    // Old brake cells had one high limit. In cockpits highC belongs to the tyres.
+    let legacy = if brakes && cell {
+        options["highC"].as_f64().filter(|v| *v > 0.)
+    } else {
+        None
+    };
+    let limit = |index: usize| {
+        let spec = &settings[start + index];
+        let default = spec["panelDefault"].as_f64()?;
+        let value = match options.get(spec["key"].as_str()?) {
+            Some(value) => value.as_f64()?,
+            None if index == 1 => legacy.unwrap_or(default),
+            None if legacy.is_some_and(|high| high <= default) => 0.,
+            None => default,
+        };
+        (spec["min"].as_f64()?..=spec["max"].as_f64()?).contains(&value).then_some(value)
+    };
+    let (low, high) = (limit(0)?, limit(1)?);
+    (low == 0. || high == 0. || low < high).then_some([low, high])
+}
+
+pub fn valid_brake_limits(options: &Value, cell: bool) -> bool {
+    [0, 2].into_iter().all(|i| wheel_limits("brake-temp", i, options, cell).is_some())
+}
+
+pub fn valid_cockpit_limits(options: &Value) -> bool {
+    wheel_limits("pressure", 0, options, false).is_some()
+        && wheel_limits("tyre-temp", 0, options, false).is_some()
+        && valid_brake_limits(options, false)
+}
 
 pub fn valid_appearance(widget: &Value) -> bool {
     if !CATALOG.contains_key(widget["key"].as_str().unwrap_or_default()) {

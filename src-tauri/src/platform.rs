@@ -1,3 +1,4 @@
+use serde::Serialize;
 use std::{ffi::c_void, io, ptr};
 use windows_sys::Win32::{
     Foundation::{CloseHandle, HANDLE, HWND, LPARAM, POINT, RECT},
@@ -18,6 +19,9 @@ use windows_sys::Win32::{
 pub const PHYSICS_SIZE: usize = 800;
 pub const GRAPHICS_SIZE: usize = 1588;
 pub const STATIC_SIZE: usize = 820;
+pub const AC_PHYSICS_END: usize = 568;
+pub const AC_GRAPHICS_END: usize = 296;
+pub const AC_STATIC_END: usize = 684;
 
 pub struct Mapping {
     handle: HANDLE,
@@ -77,11 +81,15 @@ pub struct Pages {
     pub info: Mapping,
 }
 impl Pages {
-    pub fn open() -> io::Result<Self> {
+    pub fn open(simulator: Simulator) -> io::Result<Self> {
+        let (physics, graphics, info) = match simulator {
+            Simulator::AssettoCorsa => (AC_PHYSICS_END, AC_GRAPHICS_END, AC_STATIC_END),
+            Simulator::Competizione => (PHYSICS_SIZE, GRAPHICS_SIZE, STATIC_SIZE),
+        };
         Ok(Self {
-            physics: Mapping::open(r"Local\acpmf_physics", PHYSICS_SIZE)?,
-            graphics: Mapping::open(r"Local\acpmf_graphics", GRAPHICS_SIZE)?,
-            info: Mapping::open(r"Local\acpmf_static", STATIC_SIZE)?,
+            physics: Mapping::open(r"Local\acpmf_physics", physics)?,
+            graphics: Mapping::open(r"Local\acpmf_graphics", graphics)?,
+            info: Mapping::open(r"Local\acpmf_static", info)?,
         })
     }
 }
@@ -100,46 +108,80 @@ pub struct Bounds {
     pub w: u32,
     pub h: u32,
 }
+#[derive(Clone, Copy, PartialEq, Eq, Debug, Serialize)]
+#[serde(rename_all = "camelCase")]
+pub enum Simulator {
+    AssettoCorsa,
+    Competizione,
+}
+
 #[derive(Clone, Copy, PartialEq, Eq, Default, Debug)]
-pub struct Game(pub isize);
+pub struct Game {
+    pub hwnd: isize,
+    pub simulator: Option<Simulator>,
+}
+
 impl Game {
-    pub fn find() -> Self {
+    fn from_window(hwnd: HWND) -> Option<Self> {
+        if unsafe { IsWindowVisible(hwnd) } == 0 {
+            return None;
+        }
+        let mut pid = 0;
+        unsafe { GetWindowThreadProcessId(hwnd, &mut pid) };
+        let process = unsafe { OpenProcess(PROCESS_QUERY_LIMITED_INFORMATION, 0, pid) };
+        if process.is_null() {
+            return None;
+        }
+        let mut buf = [0u16; 1024];
+        let mut len = buf.len() as u32;
+        let ok = unsafe { QueryFullProcessImageNameW(process, 0, buf.as_mut_ptr(), &mut len) };
+        unsafe { CloseHandle(process) };
+        if ok == 0 {
+            return None;
+        }
+        let path = String::from_utf16_lossy(&buf[..len as usize]);
+        let name = path.rsplit('\\').next()?;
+        let simulator = if name.eq_ignore_ascii_case("AC2-Win64-Shipping.exe") {
+            Simulator::Competizione
+        } else if name.eq_ignore_ascii_case("acs.exe") || name.eq_ignore_ascii_case("acs_x86.exe") {
+            Simulator::AssettoCorsa
+        } else {
+            return None;
+        };
+        Some(Self {
+            hwnd: hwnd as isize,
+            simulator: Some(simulator),
+        })
+    }
+
+    pub fn find(self) -> Self {
+        let foreground = foreground_window();
+        if foreground != self.hwnd
+            && let Some(game) = Self::from_window(foreground as HWND)
+        {
+            return game;
+        }
+        if self.exists() && unsafe { IsWindowVisible(self.hwnd as HWND) } != 0 {
+            return self;
+        }
         unsafe extern "system" fn visit(hwnd: HWND, param: LPARAM) -> i32 {
-            if unsafe { IsWindowVisible(hwnd) } == 0 {
-                return 1;
-            }
-            let mut pid = 0;
-            unsafe { GetWindowThreadProcessId(hwnd, &mut pid) };
-            let process = unsafe { OpenProcess(PROCESS_QUERY_LIMITED_INFORMATION, 0, pid) };
-            if process.is_null() {
-                return 1;
-            }
-            let mut buf = [0u16; 1024];
-            let mut len = buf.len() as u32;
-            let ok = unsafe { QueryFullProcessImageNameW(process, 0, buf.as_mut_ptr(), &mut len) };
-            unsafe { CloseHandle(process) };
-            if ok != 0
-                && String::from_utf16_lossy(&buf[..len as usize])
-                    .rsplit('\\')
-                    .next()
-                    .is_some_and(|name| name.eq_ignore_ascii_case("AC2-Win64-Shipping.exe"))
-            {
-                unsafe { *(param as *mut Game) = Game(hwnd as isize) };
+            if let Some(game) = Game::from_window(hwnd) {
+                unsafe { *(param as *mut Game) = game };
                 return 0;
             }
             1
         }
-        let mut game = Self(0);
+        let mut game = Self::default();
         unsafe {
             EnumWindows(Some(visit), (&mut game as *mut Self) as LPARAM);
         }
         game
     }
     pub fn exists(self) -> bool {
-        self.0 != 0 && unsafe { IsWindow(self.0 as HWND) } != 0
+        self.hwnd != 0 && unsafe { IsWindow(self.hwnd as HWND) } != 0
     }
     pub fn bounds(self) -> Option<Bounds> {
-        let hwnd = self.0 as HWND;
+        let hwnd = self.hwnd as HWND;
         let mut r = RECT::default();
         let mut origin = POINT::default();
         unsafe {
@@ -161,12 +203,12 @@ impl Game {
         })
     }
     pub fn foreground(self) -> bool {
-        self.0 != 0 && foreground_window() == self.0
+        self.hwnd != 0 && foreground_window() == self.hwnd
     }
     pub fn raise_for_edit(self) -> io::Result<()> {
         let ok = unsafe {
             SetWindowPos(
-                self.0 as HWND,
+                self.hwnd as HWND,
                 HWND_TOP,
                 0,
                 0,
@@ -184,7 +226,7 @@ impl Game {
     pub fn focus(self) {
         if self.exists() {
             unsafe {
-                SetForegroundWindow(self.0 as *mut c_void);
+                SetForegroundWindow(self.hwnd as *mut c_void);
             }
         }
     }

@@ -84,6 +84,33 @@
 .shell .viewport.cockpit-surface { min-height: 0; max-height: 540px; margin: auto; }
 .shell .preview-panel .viewport { --preview-scale: .77; }
 .shell .preview-footer { min-height: 41px; }
+.page-controls { display: flex; align-items: center; gap: 6px; flex-wrap: wrap; }
+.page-controls span { min-width: 88px; text-align: center; font-variant-numeric: tabular-nums; color: var(--chrome-text); }
+.page-controls button:not(.text-btn) { font-size: 19px; line-height: 1; padding: 3px 9px; }
+.cockpit-detail { width: min(660px, 94vw); }
+.cockpit-detail .cockpit-tabs { margin: 14px 15px 0; }
+.editor .cockpit-builder .builder-preview { height: clamp(164px, calc(100vh - 504px), 360px); }
+.cockpit-options { max-width: 750px; margin: 10px auto 0; }
+.cockpit-options .helper { text-align: center; margin: 8px 0; }
+.cockpit-options .widget-inspector { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px 22px; border: 1px solid var(--border); }
+.cockpit-options label { display: flex; align-items: center; gap: 6px; font-size: 13px; }
+.cockpit-options input[type=range] { flex: 1; width: 0; }
+.cockpit-options input { accent-color: var(--lime); }
+.cockpit-options input[type=color] { margin-left: auto; }
+.cockpit-options legend { display: none; }
+.assist-border-width { grid-column: 1 / -1; display: flex; align-items: center; gap: 7px; flex-wrap: wrap; }
+.assist-border-width label { flex: 1 1 140px; min-width: 0; }
+.assist-border-width output { white-space: nowrap; }
+.editor .assist-border-width > button { font-size: 19px; line-height: 1; width: 23px; height: 24px; }
+.border-preview { display: flex; align-items: center; gap: 5px; font-size: 12px; color: var(--muted); }
+.border-preview button { padding: 2px 7px; height: 24px; font-size: 12px; font-weight: 600; }
+@media (max-height: 670px) {
+  .editor .cockpit-builder { padding-block: 8px; }
+  .cockpit-builder > header button { padding-block: 5px; }
+  .cockpit-options .helper { margin: 5px 0; }
+  .cockpit-options .widget-inspector { row-gap: 4px; }
+  .editor .cockpit-builder:has(.assist-border-width) .builder-preview { height: 144px; }
+}
 .shell .widget-select-name, .shell .signal-icon { color: var(--chrome-text); }
 .shell .widget-row, .shell .widget-foot { padding-inline: 11px; }
 .shell .layout-widgets { max-height: 260px; }

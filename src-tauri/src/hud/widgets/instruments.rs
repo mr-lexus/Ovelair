@@ -1,6 +1,79 @@
 use super::*;
 
+// Keep the full rev range on the dial even on high-revving formula cars.
+pub(super) fn tach_scale(max_rpm: f64) -> (i32, i32) {
+    let step = if max_rpm > 12_000. { 2 } else { 1 };
+    let ticks = (max_rpm / (step * 1000) as f64).ceil().clamp(4., 12.) as i32;
+    (ticks, step)
+}
+
+fn threshold(key: &str, options: &Value) -> f32 {
+    opt(key, options, "slipStart").as_f64().unwrap_or(25.).clamp(10., 60.) as f32
+}
+
+fn intensity(value: f32, start: f32) -> f32 {
+    ((value - start) / (100. - start)).clamp(0., 1.)
+}
+
+fn light_color(level: f32) -> Color {
+    let green = (198. - level * 165.) as u32;
+    0xff0022 | (green << 8)
+}
+
+pub(super) fn side_lights(
+    p: &mut Painter, scene: &Scene, data: &Data, opts: &Value, w: f32, h: f32,
+) -> bool {
+    let start = threshold("understeer", opts);
+    let value = data.sample["excessSteeringPct"].as_f64().unwrap_or(0.) as f32;
+    if value < start && !scene.editing {
+        return false;
+    }
+    let level = if value < start { 0.8 } else { intensity(value, start) };
+    let tint = light_color(level);
+    let extent = h * (0.32 + 0.68 * level);
+    let width = (h * 0.31).min(w * 0.3);
+    let alpha = p.opacity;
+    for right in [false, true] {
+        let x = |size| if right { w - size } else { 0. };
+        // Layer soft halos towards the centre; the outer edge stays sharply defined.
+        for i in (1..=24).rev() {
+            let t = i as f32 / 24.;
+            let size = width * (0.11 + 0.89 * t);
+            let length = extent * (0.78 + 0.22 * t);
+            p.opacity = alpha * (0.05 + level * 0.14) * (1. - t).powi(2);
+            p.rounded(x(size), (h - length) / 2., size, length, size * 0.5, tint);
+        }
+        let bar = width * (0.1 + 0.08 * level);
+        p.opacity = alpha * (0.34 + 0.66 * level);
+        p.rounded(x(bar), h / 2. - extent * 0.41, bar, extent * 0.82, bar / 2., tint);
+        p.opacity = alpha * level * 0.68;
+        p.rounded(x(bar * 0.25), h / 2. - extent * 0.33, bar * 0.25, extent * 0.66, bar * 0.12, WHITE);
+    }
+    p.opacity = alpha;
+    true
+}
+
 impl Content<'_> {
+    pub(super) fn excess_steering_gauge(&self, p: &mut Painter) -> Result<()> {
+        let excess = self.num("excessSteeringPct").map(|v| v.clamp(0., 100.) as f32);
+        let start = threshold(self.key, self.opts);
+        let warning = excess.filter(|v| *v >= start).map(|v| light_color(intensity(v, start)));
+        let value = excess.map_or_else(|| "—".into(), |v| format!("{v:.0}%"));
+        p.text(&value, 9., self.y, 82., 30., 28., warning.unwrap_or(self.ink), true, false)?;
+        p.right(self.tr("Спад усилия"), 92., self.y, self.w - 102., 30., 12., self.muted, false)?;
+        if self.opts["showScale"] != false {
+            let width = self.w - 20.;
+            let y = self.y + 36.;
+            p.rounded(10., y, width, 10., 3., TRACK);
+            if let Some(v) = excess {
+                p.rounded(10., y, width * v / 100., 10., 3., warning.unwrap_or(self.accent));
+            }
+            let mark = 10. + width * start / 100.;
+            p.rect(mark - 1., y - 3., 2., 16., WHITE);
+        }
+        Ok(())
+    }
+
     pub(super) fn dial(&self, p: &mut Painter) -> Result<()> {
         let tach = self.key == "tach-dial";
         let mph = self.scene.units["speed"] == "mph";
@@ -23,14 +96,14 @@ impl Content<'_> {
         self.inner(p, DARK, |p, c| p.circle(x, y, 76., c, true));
         p.circle(x, y, 76., TRACK, false);
         if let Some(max) = maximum {
-            let ticks = if tach {
-                (max / 1000.).ceil().clamp(4., 12.) as i32
+            let (ticks, step) = if tach {
+                tach_scale(max)
             } else if mph {
-                11
+                (11, 20)
             } else {
-                9
+                (9, 40)
             };
-            let limit = if tach { ticks as f64 * 1000. } else { max };
+            let limit = if tach { (ticks * step) as f64 * 1000. } else { max };
             let red = (max / limit * self.n("shiftAt") / 100.) as f32;
             for i in 0..=ticks * 5 {
                 let t = i as f32 / (ticks * 5) as f32;
@@ -52,11 +125,7 @@ impl Content<'_> {
                 }
                 if major && self.opts["showNumbers"] != false {
                     let (tx, ty) = at(t, 50.);
-                    let n = if tach {
-                        i / 5
-                    } else {
-                        i / 5 * if mph { 20 } else { 40 }
-                    };
+                    let n = i / 5 * step;
                     p.text(
                         &n.to_string(),
                         tx - 12.,
@@ -221,15 +290,18 @@ impl Content<'_> {
         Ok(())
     }
 
-    pub(super) fn forecast(&self, p: &mut Painter) -> Result<()> {
-        let time = self
-            .num("bestLapMs")
+    pub(super) fn predicted_lap(&self) -> String {
+        let time = self.num("bestLapMs")
             .zip(self.num("deltaMs"))
             .filter(|_| self.s()["validLap"] != false)
             .map(|(best, delta)| best + delta)
             .filter(|n| *n > 0.);
+        lap_time(time)
+    }
+
+    pub(super) fn forecast(&self, p: &mut Painter) -> Result<()> {
         p.text(
-            &lap_time(time),
+            &self.predicted_lap(),
             4.,
             self.y,
             self.w - 8.,

@@ -451,6 +451,28 @@ h3 {
   font-family: var(--mono);
   margin: 0;
 }
+.steering-log {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 12px;
+  padding: 16px 20px;
+  border-top: 1px solid var(--border);
+}
+.steering-log div {
+  flex: 1 1 270px;
+}
+.steering-log p {
+  margin: 4px 0 0;
+  font-size: 13px;
+  color: var(--muted);
+}
+.steering-log [role='status'] {
+  width: 100%;
+  overflow-wrap: anywhere;
+  user-select: text;
+  color: var(--lime);
+}
 .help-section {
   padding: 18px 20px;
 }

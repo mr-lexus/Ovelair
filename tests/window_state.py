@@ -1,4 +1,4 @@
-"""Inspect ACC Ovelair's native windows from the Windows smoke test."""
+"""Inspect Ovelair's native windows from the Windows smoke test."""
 import ctypes
 import json
 import sys
@@ -29,11 +29,11 @@ def visit(hwnd, _):
     if owner.value == pid:
         title = ctypes.create_unicode_buffer(256)
         user.GetWindowTextW(win.HWND(hwnd), title, len(title))
-        if title.value == "ACC Ovelair HUD":
+        if title.value == "Ovelair HUD":
             hud = win.HWND(hwnd)
-        elif title.value == "ACC Ovelair Driving HUD":
+        elif title.value == "Ovelair Driving HUD":
             driving = win.HWND(hwnd)
-        elif title.value == "ACC Ovelair":
+        elif title.value == "Ovelair":
             main = win.HWND(hwnd)
     elif operation.startswith("game") and game is None and user.IsWindowVisible(win.HWND(hwnd)):
         proc = kernel.OpenProcess(0x1000, False, owner.value)
@@ -42,7 +42,9 @@ def visit(hwnd, _):
                 path = ctypes.create_unicode_buffer(1024)
                 n = win.DWORD(len(path))
                 if kernel.QueryFullProcessImageNameW(proc, 0, path, ctypes.byref(n)):
-                    if path.value.lower().endswith(r"\ac2-win64-shipping.exe"):
+                    if path.value.lower().endswith(
+                        (r"\ac2-win64-shipping.exe", r"\acs.exe", r"\acs_x86.exe")
+                    ):
                         game = win.HWND(hwnd)
             finally:
                 kernel.CloseHandle(proc)
@@ -74,7 +76,7 @@ elif operation == "close-main":
     user.PostMessageW(main, 0x10, 0, 0)
 elif operation.startswith("game"):
     if not game:
-        raise RuntimeError("ACC window not found")
+        raise RuntimeError("Simulator window not found")
     if operation == "game-minimize":
         user.ShowWindowAsync(game, 6)
     elif operation == "game-restore":

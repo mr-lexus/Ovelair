@@ -2,7 +2,8 @@ import { createApp, h, nextTick, ref, shallowRef } from 'vue'
 import { setLocale, vt, type Locale } from '../src/i18n'
 import WidgetPreview from '../src/WidgetPreview.vue'
 import { makeWidget } from '../src/layout-presets'
-import { catalog } from '../src/widgets/catalog'
+import { catalog, cockpitPages, isCockpit } from '../src/widgets/catalog'
+import { acPreview, acWidgets } from '../src/widgets/ac'
 import { addDashboardCell } from '../src/widgets/dashboard'
 import { demoData } from '../src/widgets/demo'
 import { defaultUnits } from '../src/widgets/telemetry-types'
@@ -11,6 +12,7 @@ import '../src/workspace.css'
 import '../src/console.css'
 
 const key = ref('')
+let originalAc = false
 const widget = shallowRef<ReturnType<typeof makeWidget>>()
 const telemetry = shallowRef(demoData())
 const nudge = ref(0)
@@ -18,21 +20,31 @@ createApp({
   render: () => key.value ? h(WidgetPreview, {
     class: 'expanded-preview capture-tile', key: key.value,
     widgetKey: key.value, sampleWidget: widget.value, guideNudge: nudge.value,
-    units: defaultUnits, data: telemetry.value, theme: 'gt90',
+    scale: window.innerWidth >= 1080 ? 2 : 1, units: defaultUnits, data: telemetry.value, theme: 'gt90',
   }) : null,
 }).mount('#capture')
 
 function entries(lang: Locale) {
   setLocale(lang)
-  return catalog.map(({ key, title, description, category }) => ({
-    key, title: vt(title), description: vt(description), category, categoryName: vt(category),
-  }))
+  return catalog.map(({ key, title, description, category }) => {
+    const ac = acWidgets.get(key)!
+    return {
+      key, title: vt(title), description: vt(description), category, categoryName: vt(category),
+      cockpit: isCockpit(key), acTitle: vt(ac.title), acDescription: vt(ac.description),
+      acClip: isCockpit(key) || ['dash-gt', 'dash-gt-elite', 'dash-gt-pro',
+        'coolant', 'brake-life', 'tyre-sets', 'electronics', 'conditions',
+        'dash-endurance-pro', 'dash-control', 'dash-braking', 'dash-battle',
+        'dash-endurance', 'dash-pit', 'dash-race'].includes(key),
+    }
+  })
 }
 
-async function open(id: string, lang: Locale) {
+async function open(id: string, lang: Locale, ac: boolean) {
   setLocale(lang)
+  originalAc = ac
   key.value = id
   widget.value = makeWidget(id, { x: .5, y: .5 })
+  if (id === 'understeer') widget.value.options.span = 420
   await nextTick()
 }
 
@@ -42,7 +54,19 @@ async function draw(ms: number) {
   const step = ms >= 1900
   const frame = demoData(ms + 2100)
   const sample = frame.sample!
+  if (widget.value && isCockpit(key.value)) {
+    const page = cockpitPages[Math.floor(ms / 1200)].id
+    widget.value = { ...widget.value, options: { ...widget.value.options, page } }
+  }
   switch (key.value) {
+    case 'steering-force':
+    case 'understeer':
+      sample.excessSteeringPct = Math.round(47 + 38 * Math.cos(ms * Math.PI / 1000))
+      break
+    case 'coolant':
+      sample.coolantC = 85 + wave * 4
+      sample.airTempC = step ? 27 : 26
+      break
     case 'pressure':
       sample.pressurePsi = [26.2 + wave * .6, 26.4 + wave * .6, 26.1 + wave * .5, 26.3 + wave * .4]
       break
@@ -106,7 +130,15 @@ async function draw(ms: number) {
     widget.value = { ...panel, dashboard }
   }
   nudge.value = (wave - .5) * .15
-  telemetry.value = frame
+  const data = originalAc ? acPreview(frame) : frame
+  const ac = data.sample?.ac
+  if (ac && step) {
+    ac.stintLap = 5
+    ac.peakBrakeC = [712, 742, 560, 565]
+    ac.engineBrake = 3
+    ac.windMs = 3.1
+  }
+  telemetry.value = data
   await nextTick()
   const deadline = performance.now() + 10000
   while (true) {

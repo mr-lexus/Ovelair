@@ -1,3 +1,4 @@
+mod cockpit;
 mod instruments;
 mod plots;
 use super::{CATALOG, Dashboard, Data, Scene, Widget, addons, graphics::*};
@@ -28,6 +29,11 @@ fn natural(key: &str, opts: &Value) -> (f32, f32) {
     let (w, h) = match key {
         "tach-dial" | "speed-dial" => (176., 158.),
         "control-pad" => (196., 164.),
+        "understeer" => {
+            let span = opt(key, opts, "span").as_f64().unwrap_or(960.).clamp(160., 1920.);
+            return (span as f32, 240.);
+        }
+        "steering-force" => (202., if opts["showScale"] == false { 42. } else { 62. }),
         "shift-lights" => (264., 40.),
         "lap-forecast" => (184., 52.),
         "intervals" => (190., 74.),
@@ -68,6 +74,9 @@ fn natural(key: &str, opts: &Value) -> (f32, f32) {
     (w, h + header(key, opts))
 }
 fn cell_size(key: &str, options: &Value, available: f32) -> (f32, f32) {
+    if key == "understeer" {
+        return (available, 84.);
+    }
     if key == "rpm" && options["showAssists"] == true && available < 210. {
         return (available.max(140.), 92. + header(key, options));
     }
@@ -104,6 +113,9 @@ fn panel_grid(w: &Widget, d: &Dashboard) -> (f32, Vec<f32>) {
     (col, heights)
 }
 pub(super) fn size(_scene: &Scene, w: &Widget) -> (f32, f32) {
+    if super::is_cockpit(&w.key) {
+        return cockpit::SIZE;
+    }
     if let Some(d) = &w.dashboard {
         let (col, rows) = panel_grid(w, d);
         return (
@@ -117,7 +129,7 @@ const TRACK: Color = 0x343e4c;
 const TILE: Color = 0x212933;
 const CELL: Color = 0x151b23;
 
-fn caption<'a>(scene: &Scene, w: &'a Widget) -> &'a str {
+fn caption<'a>(scene: &Scene, w: &'a Widget, ac: bool) -> &'a str {
     scene.tr(match w.key.as_str() {
         "tach-dial" => "Тахометр",
         "speed-dial" => "Спидометр",
@@ -129,7 +141,11 @@ fn caption<'a>(scene: &Scene, w: &'a Widget) -> &'a str {
         "tyre-temp" => "Шины",
         "brake-temp" => "Тормоза",
         "wheel-slip" => "Скольжение",
+        "coolant" if ac => "Воздух",
         "coolant" => "Охлаждение",
+        "brake-life" if ac && w.options["part"] == "discs" => "Пик за круг",
+        "brake-life" if ac => "Пик за сессию",
+        "tyre-sets" if ac => "Шины",
         "brake-life" if w.options["part"] == "discs" => "Диски",
         "brake-life" => "Колодки",
         "electronics" => "Электроника",
@@ -152,6 +168,7 @@ struct Content<'a> {
     opts: &'a Value,
     data: &'a Data,
     style: &'a str,
+    in_panel: bool,
     accent: u32,
     body_h: f32,
     ink: u32,
@@ -163,8 +180,40 @@ impl Content<'_> {
     fn s(&self) -> &Value {
         &self.data.sample
     }
+    fn is_ac(&self) -> bool {
+        self.s()["ac"].is_object()
+    }
+    fn compound(&self) -> &str {
+        self.s()["ac"]["compound"].as_str().filter(|s| !s.is_empty()).unwrap_or("—")
+    }
     fn num(&self, k: &str) -> Option<f64> {
-        self.s()[k].as_f64()
+        self.s().get(k).or_else(|| self.s()["ac"].get(k))?.as_f64()
+    }
+
+    fn wheel_value(&self, key: &str, i: usize) -> Option<f64> {
+        let value = match key {
+            "pressure" => (self.s()["pressurePsi"][i].as_f64()? * 10.).round() / 10.,
+            "brake-temp" => self.s()["brakeTempC"][i].as_f64()?.round(),
+            "tyre-temp" => self.s()["tyreTempC"][i].as_f64()?.round(),
+            _ => return None,
+        };
+        Some(value)
+    }
+
+    fn wheel_color(&self, key: &str, i: usize) -> Option<Color> {
+        let [low, high] = super::wheel_limits(key, i, self.opts, self.key == "brake-temp")?;
+        if low == 0. && high == 0. {
+            return None;
+        }
+        // Compare at the precision of the native units, independent of display conversion.
+        let value = self.wheel_value(key, i)?;
+        Some(if low > 0. && value < low {
+            BLUE
+        } else if high > 0. && value > high {
+            HOT
+        } else {
+            GOOD
+        })
     }
     fn option(&self, k: &str) -> &Value {
         opt(self.key, self.opts, k)
@@ -204,23 +253,49 @@ impl Content<'_> {
     fn number(&self, k: &str, dec: usize) -> String {
         self.fmt(self.num(k), dec)
     }
+    fn electronics_value(&self, key: &str, inline_unit: bool) -> String {
+        let value = self.num(key);
+        let percent = key.ends_with("Pct") && value.is_some();
+        let decimals = usize::from(percent && value.is_some_and(|v| (v - v.round()).abs() >= 0.05));
+        let mut text = self.fmt(value, decimals);
+        if percent && inline_unit {
+            text.push('%');
+        }
+        text
+    }
     fn interval(&self, k: &str, signed: bool) -> String {
-        self.num(k)
-            .map(|v| {
-                format!(
-                    "{}{} {}",
-                    if v < 0. {
-                        "−"
-                    } else if signed && v > 0. {
-                        "+"
-                    } else {
-                        ""
-                    },
-                    self.fmt(Some(v.abs() / 1000.), 3),
-                    self.tr("с")
-                )
-            })
+        self.seconds(k, signed)
+            .map(|value| format!("{value} {}", self.tr("с")))
             .unwrap_or_else(|| "—".into())
+    }
+    fn session_clock(&self) -> String {
+        let Some(ms) = self.num("sessionMs").filter(|n| *n >= 0.) else {
+            return "—".into();
+        };
+        clock_time((ms / 1000.).ceil() as u64)
+    }
+
+    fn flag(&self) -> (&str, Color) {
+        let flag = self.s()["flag"].as_str().unwrap_or("—");
+        let ink = if ["Красн", "Чёрн", "Штраф"].iter().any(|v| flag.contains(v)) {
+            HOT
+        } else if flag.contains("Жёлт") || flag.contains("Оранж") {
+            WARN
+        } else if flag.contains("Син") {
+            BLUE
+        } else if flag.contains("Зелён") {
+            GOOD
+        } else {
+            self.ink
+        };
+        (flag, ink)
+    }
+
+    fn seconds(&self, k: &str, signed: bool) -> Option<String> {
+        self.num(k).map(|v| {
+            let sign = if v < 0. { "−" } else if signed && v > 0. { "+" } else { "" };
+            format!("{sign}{}", self.fmt(Some(v.abs() / 1000.), 3))
+        })
     }
     fn temperature(&self, v: Option<f64>) -> String {
         self.fmt(
@@ -324,7 +399,7 @@ impl Content<'_> {
         };
         let center = stacked || matches!(self.key, "session" | "delta");
         let custom_text = p.value_scale != 1. || p.label_scale != 1.;
-        let reserve = if !custom_text || stacked {
+        let reserve = if stacked {
             0.
         } else if self.key == "position" && self.option("showGaps") == true && w > 145. {
             w - 65.
@@ -395,9 +470,9 @@ impl Content<'_> {
             let warning = self.key == "lap";
             p.right(
                 unit,
-                if custom_text { w - 10. - reserve } else { 9. },
+                w - 10. - reserve,
                 top + 5.,
-                if custom_text { reserve } else { w - 19. },
+                reserve,
                 30.,
                 if self.key == "fuel" {
                     16.
@@ -475,6 +550,7 @@ impl Content<'_> {
         match key {
             "tach-dial" | "speed-dial" => self.dial(p)?,
             "control-pad" => self.control_pad(p)?,
+            "steering-force" => self.excess_steering_gauge(p)?,
             "shift-lights" => self.shift_lights(p)?,
             "lap-forecast" => self.forecast(p)?,
             "intervals" => self.intervals(p)?,
@@ -609,6 +685,16 @@ impl Content<'_> {
                     p.rect(mid - 0.75, y - 3., 1.5, 11., WHITE);
                 }
             }
+            "coolant" if self.is_ac() => {
+                let value = self.temperature(self.num("airTempC"));
+                if header(key, self.opts) == 0. {
+                    let unit = if self.opts["showUnits"] == false { "" } else { self.temp_unit() };
+                    let label = format!("{}  {value}{unit}", self.tr("Воздух"));
+                    p.text(&label, 4., self.y, self.w - 8., 35., 17., ink, true, true)?;
+                } else {
+                    reading(p, value, self.temp_unit(), ink)?;
+                }
+            }
             "coolant" => reading(
                 p,
                 self.temperature(self.num("coolantC")),
@@ -621,6 +707,14 @@ impl Content<'_> {
                     ink
                 },
             )?,
+            "tyre-sets" if self.is_ac() => {
+                let compound = self.compound();
+                let size = ((self.w - 14.) / (compound.chars().count() as f32 * 0.6)).min(14.);
+                p.text(compound, 7., self.y, self.w - 14., 20., size, ink, true, true)?;
+                if self.option("showNext") == true {
+                    self.row(p, 1, "Круг серии", &self.number("stintLap", 0), ink)?;
+                }
+            }
             "tyre-sets" => {
                 self.row(p, 0, "На машине", &self.number("currentTyreSet", 0), ink)?;
                 if self.option("showNext") == true {
@@ -631,25 +725,28 @@ impl Content<'_> {
                 let cols = if self.option("showMap") == true { 4 } else { 3 };
                 let per_row = if self.w <= 145. { 2 } else { cols };
                 let width = (self.w - 12.) / per_row as f32;
-                for (i, (k, label)) in [
-                    ("tcLevel", "TC"),
-                    ("tcCut", "TC CUT"),
-                    ("absLevel", "ABS"),
-                    ("engineMap", "MAP"),
-                ]
-                .iter()
-                .take(cols)
-                .enumerate()
-                {
+                let fields = if self.is_ac() {
+                    [
+                        ("tcLimitPct", "TC %"),
+                        ("brakeBiasPct", "BB %"),
+                        ("absLimitPct", "ABS %"),
+                        ("engineBrake", "EB"),
+                    ]
+                } else {
+                    [
+                        ("tcLevel", "TC"),
+                        ("tcCut", "TC CUT"),
+                        ("absLevel", "ABS"),
+                        ("engineMap", "MAP"),
+                    ]
+                };
+                let labels = self.opts["labels"] != false;
+                for (i, (k, label)) in fields.iter().take(cols).enumerate() {
                     let x = 7.5 + (i % per_row) as f32 * width;
                     let y = self.y + (i / per_row) as f32 * 36.;
                     self.inner(p, TILE, |p, c| p.rounded(x, y, width - 3., 34., 3., c));
                     p.text(
-                        if self.opts["labels"] != false {
-                            label
-                        } else {
-                            ""
-                        },
+                        if labels { label } else { "" },
                         x,
                         y + 1.,
                         width - 3.,
@@ -659,17 +756,15 @@ impl Content<'_> {
                         false,
                         true,
                     )?;
+                    let value = self.electronics_value(k, !labels);
+                    let size = ((width - 3.) / (value.chars().count() as f32 * 0.59)).min(20.);
                     p.text(
-                        &self.number(k, 0),
+                        &value,
                         x,
-                        y + if self.opts["labels"] != false {
-                            11.
-                        } else {
-                            5.
-                        },
+                        y + if labels { 11. } else { 5. },
                         width - 3.,
                         23.,
-                        20.,
+                        size,
                         ink,
                         true,
                         true,
@@ -806,43 +901,10 @@ impl Content<'_> {
                     }
                 }
             }
-            "session" => {
-                let value = self
-                    .num("sessionMs")
-                    .filter(|n| *n >= 0.)
-                    .map(|ms| {
-                        let s = (ms / 1000.).ceil() as i64;
-                        format!(
-                            "{}{:02}:{:02}",
-                            if s >= 3600 {
-                                format!("{}:", s / 3600)
-                            } else {
-                                String::new()
-                            },
-                            s / 60 % 60,
-                            s % 60
-                        )
-                    })
-                    .unwrap_or_else(|| "—".into());
-                reading(p, value, "", ink)?;
-            }
+            "session" => reading(p, self.session_clock(), "", ink)?,
             "flags" | "pit-limiter" => {
                 let (name, c) = if key == "flags" {
-                    let f = s["flag"].as_str().unwrap_or("—");
-                    (
-                        f,
-                        if ["Красн", "Чёрн", "Штраф"].iter().any(|v| f.contains(v)) {
-                            HOT
-                        } else if f.contains("Жёлт") || f.contains("Оранж") {
-                            WARN
-                        } else if f.contains("Син") {
-                            BLUE
-                        } else if f.contains("Зелён") {
-                            GOOD
-                        } else {
-                            ink
-                        },
-                    )
+                    self.flag()
                 } else {
                     match s["pitLimiter"].as_bool() {
                         Some(true) => ("Включён", GOOD),
@@ -975,11 +1037,14 @@ impl Content<'_> {
                     Some(value) => value,
                     None => "—",
                 };
-                let status = format!(
-                    "{}  ·  {}",
-                    self.tr(grip),
-                    self.tr(s["rain"].as_str().unwrap_or("—"))
-                );
+                let status = if self.is_ac() {
+                    let units = self.opts["showUnits"] != false;
+                    format!("{}{}  ·  {} {}{}", self.number("gripPct", 1),
+                        if units { "%" } else { "" }, self.tr("Ветер"), self.number("windMs", 1),
+                        if units { format!(" {}", self.tr("м/с")) } else { String::new() })
+                } else {
+                    format!("{}  ·  {}", self.tr(grip), self.tr(s["rain"].as_str().unwrap_or("—")))
+                };
                 p.text(
                     &status,
                     10.,
@@ -1001,6 +1066,16 @@ impl Content<'_> {
         Ok(())
     }
 }
+fn clock_time(seconds: u64) -> String {
+    let m = seconds / 60 % 60;
+    let s = seconds % 60;
+    if seconds >= 3600 {
+        format!("{}:{m:02}:{s:02}", seconds / 3600)
+    } else {
+        format!("{m:02}:{s:02}")
+    }
+}
+
 fn lap_time(ms: Option<f64>) -> String {
     ms.filter(|n| *n >= 0.)
         .map(|n| {
@@ -1028,6 +1103,10 @@ pub(super) fn draw(
     width: f32,
     height: f32,
 ) -> Result<bool> {
+    if super::is_cockpit(&w.key) {
+        cockpit::draw(p, scene, w, data)?;
+        return Ok(true);
+    }
     let style = w.options["panelStyle"].as_str().unwrap_or("theme");
     p.lcd = style == "lcd";
     let result = draw_field(p, scene, w, data, width, height, None);
@@ -1044,6 +1123,9 @@ fn draw_field(
     parent_style: Option<&str>,
 ) -> Result<bool> {
     let embedded = parent_style.is_some();
+    if w.key == "understeer" {
+        return Ok(instruments::side_lights(p, scene, data, &w.options, width, height));
+    }
     let style = parent_style
         .or_else(|| w.options["panelStyle"].as_str())
         .unwrap_or("theme");
@@ -1124,6 +1206,7 @@ fn draw_field(
         opts: &w.options,
         data,
         style,
+        in_panel: embedded,
         accent,
         body_h: height - h,
         ink: color(&opts["valueColor"], if gear { gear_ink } else { WHITE }),
@@ -1203,7 +1286,7 @@ fn draw_field(
                 p.rounded(10., 6., 5., 10., 2.5, mark);
             }
         }
-        let title = caption(scene, w).to_uppercase();
+        let title = caption(scene, w, ctx.is_ac()).to_uppercase();
         p.text(
             &title,
             start,

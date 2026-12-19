@@ -1,6 +1,6 @@
 [package]
 name = "acc-overlay"
-version = "0.4.1"
+version = "0.5.0"
 license = "Apache-2.0"
 edition = "2024"
 [dev-dependencies]
@@ -12,7 +12,7 @@ tauri-build = { version = "2", features = [] }
 base64 = "0.21"
 png = "0.18"
 windows-numerics = "0.3"
-windows = { version = "0.62", features = ["Win32_Graphics_Direct2D_Common", "Win32_Graphics_Direct2D", "Win32_Graphics_DirectWrite", "Win32_Graphics_Direct3D", "Win32_Graphics_Direct3D11", "Win32_Graphics_DirectComposition", "Win32_Graphics_Dxgi_Common", "Win32_Graphics_Imaging", "Win32_System_Com", "Win32_UI_HiDpi"] }
+windows = { version = "0.62", features = ["Win32_Graphics_Direct2D_Common", "Win32_Graphics_Direct2D", "Win32_Graphics_DirectWrite", "Win32_Graphics_Direct3D", "Win32_Graphics_Direct3D11", "Win32_Graphics_DirectComposition", "Win32_Graphics_Dxgi_Common", "Win32_Graphics_Imaging", "Win32_System_Com", "Win32_UI_HiDpi", "Win32_Devices_HumanInterfaceDevice", "Win32_System_LibraryLoader", "Win32_UI_Input_KeyboardAndMouse"] }
 tauri = { version = "=2.12.5", features = ["tray-icon", "unstable"] }
 serde = { version = "1", features = ["derive"] }
 serde_json = "1"
