@@ -1,7 +1,7 @@
 const search = document.querySelector('#widget-search')
 const count = document.querySelector('#widget-count')
 const empty = document.querySelector('#empty-results')
-const hover = matchMedia('(hover: hover) and (pointer: fine)')
+const hover = matchMedia('(any-hover: hover)')
 const reducedMotion = matchMedia('(prefers-reduced-motion: reduce)')
 let active = null
 let attempt = 0
@@ -16,7 +16,7 @@ function stop() {
   if (video.readyState > 0) video.currentTime = 0
 }
 
-async function play(preview) {
+async function play(preview, loop = true) {
   if (active === preview) return
   stop()
   active = preview
@@ -25,6 +25,7 @@ async function play(preview) {
   button.setAttribute('aria-pressed', 'true')
   video.src ||= video.dataset.src
   video.muted = true
+  video.loop = loop
   try {
     await video.play()
     if (active === preview && request === attempt) button.classList.add('is-playing')
@@ -47,22 +48,26 @@ function player(card) {
   const preview = { card, button, video }
   button.disabled = false
   const area = card.classList.contains('widget') ? card : button
+  function stopPreview() {
+    if (active === preview) stop()
+  }
   area.addEventListener('pointerenter', (event) => {
-    if (event.pointerType === 'mouse' && hover.matches && !reducedMotion.matches) void play(preview)
+    if (event.pointerType === 'mouse' && hover.matches) void play(preview, !reducedMotion.matches)
   })
   area.addEventListener('pointerleave', (event) => {
-    if (event.pointerType === 'mouse' && hover.matches && active === preview) stop()
+    if (event.pointerType === 'mouse' && hover.matches) stopPreview()
   })
   button.addEventListener('click', () => {
     if (active === preview) stop()
     else void play(preview)
   })
-  button.addEventListener('blur', () => { if (active === preview) stop() })
+  button.addEventListener('blur', stopPreview)
+  video.addEventListener('ended', stopPreview)
   observer.observe(button)
   return (src, title) => {
     button.setAttribute('aria-label', document.body.dataset.action + ' · ' + title)
     if (!src || video.dataset.src === src + '.mp4') return
-    if (active === preview) stop()
+    stopPreview()
     image.src = src + '.jpg'
     video.dataset.src = src + '.mp4'
     video.removeAttribute('src')

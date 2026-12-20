@@ -38,11 +38,12 @@ for (const [language, path] of [['en', '/docs/'], ['ru', '/docs/ru/']] as const)
   })
 }
 
-test('mobile tap and reduced-motion previews', async ({ browser }) => {
+test('mobile tap with reduced motion', async ({ browser }) => {
   const context = await browser.newContext({ ...devices['Pixel 7'], reducedMotion: 'reduce' })
   try {
     const page = await context.newPage()
     await page.goto('/docs/ru/')
+    await expect(page.locator('.hint span').last()).toBeVisible()
     await page.getByRole('searchbox').fill('радар')
     const preview = page.locator('[data-key=radar] button')
     await preview.tap()
@@ -53,19 +54,30 @@ test('mobile tap and reduced-motion previews', async ({ browser }) => {
   } finally {
     await context.close()
   }
-  const contextDesktop = await browser.newContext({ reducedMotion: 'reduce' })
-  try {
-    const page = await contextDesktop.newPage()
-    await page.goto('/docs/')
-    await page.getByRole('searchbox').fill('tachometer')
-    const preview = page.locator('[data-key=rpm] button')
-    await preview.hover()
-    await expect(preview.locator('video')).not.toHaveAttribute('src', /.+/)
-    await preview.press('Space')
-    await expect(preview).toHaveClass(/is-playing/)
-  } finally {
-    await contextDesktop.close()
-  }
+})
+
+test('при уменьшенной анимации наведение запускает демо без повтора', async ({ page }) => {
+  await page.emulateMedia({ reducedMotion: 'reduce' })
+  await page.goto('/docs/')
+  const demo = page.locator('.showcase .player')
+  const video = demo.locator('video')
+  await expect(video).not.toHaveAttribute('src', /.+/)
+  await demo.hover()
+  await expect.poll(() => video.evaluate((v: HTMLVideoElement) => v.currentTime)).toBeGreaterThan(0)
+  await expect(video).toHaveJSProperty('loop', false)
+  await video.evaluate((v: HTMLVideoElement) => { v.currentTime = v.duration - 0.1 })
+  await expect(demo).toHaveAttribute('aria-pressed', 'false')
+  await expect(video).toHaveJSProperty('paused', true)
+
+  await expect(page.locator('.hint span').first()).toBeVisible()
+  await page.getByRole('searchbox').fill('tachometer')
+  const preview = page.locator('[data-key=rpm] button')
+  await preview.hover()
+  await expect(preview).toHaveClass(/is-playing/)
+  await page.getByRole('searchbox').hover()
+  await expect(preview.locator('video')).toHaveJSProperty('paused', true)
+  await preview.press('Space')
+  await expect(preview).toHaveClass(/is-playing/)
 })
 
 test('каталог запускает одно демо по наведению и показывает варианты AC', async ({ page }) => {

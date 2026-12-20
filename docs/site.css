@@ -91,7 +91,7 @@ output { color: var(--gold); font: 500 .48em var(--mono); vertical-align: top; l
 .tools { margin: 17px 0 }
 .hint { color: var(--muted); font-size: 16px }
 .hint span:last-child { display: none }
-@media (hover: none), (prefers-reduced-motion: reduce) {
+@media (any-hover: none) {
   .hint span:first-child { display: none }
   .hint span:last-child { display: inline }
 }

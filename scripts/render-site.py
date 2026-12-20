@@ -9,12 +9,16 @@ catalog = json.loads((root / 'test-results/site-catalog.json').read_text(encodin
 repository = 'https://github.com/mr-lexus/Ovelair'
 pages = 'https://mr-lexus.github.io/Ovelair/'
 version = json.loads((root / 'package.json').read_text(encoding='utf-8'))['version']
-script_revision = sha256((root / 'docs/catalog.js').read_text(encoding='utf-8').encode()).hexdigest()[:12]
 release = f'{repository}/releases/tag/v{version}'
 download = f'{repository}/releases/download/v{version}/Ovelair_{version.split("-")[0]}_x64-setup.exe'
 showcase = ('dash-apex', 'dash-orbit', 'dash-strada')
 first_widgets = ('dash-vector', 'radar', 'understeer', 'dash-apex', 'map', 'inputs',
                  'dash-orbit', 'dash-strada', 'dash-pulse', 'dash-prism', 'dash-duel', 'dash-stint', 'dash-thermal')
+
+
+def asset(name):
+    revision = sha256((root / 'docs' / name).read_text(encoding='utf-8').encode()).hexdigest()[:12]
+    return f'{name}?v={revision}'
 
 
 def render(lang):
@@ -86,8 +90,8 @@ def render(lang):
   <link rel="alternate" hreflang="en" href="{pages}">
   <link rel="alternate" hreflang="ru" href="{pages}ru/">
   <link rel="icon" href="{prefix}media/mark.png">
-  <link rel="stylesheet" href="{prefix}site.css?v={version}">
-  <script type="module" src="{prefix}catalog.js?v={script_revision}"></script>
+  <link rel="stylesheet" href="{prefix}{asset('site.css')}">
+  <script type="module" src="{prefix}{asset('catalog.js')}"></script>
 </head>
 <body data-action="{t['animate']}">
   <header id="top"><div class="wrap bar">
