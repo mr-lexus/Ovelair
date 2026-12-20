@@ -2,7 +2,6 @@ const search = document.querySelector('#widget-search')
 const count = document.querySelector('#widget-count')
 const empty = document.querySelector('#empty-results')
 const hover = matchMedia('(any-hover: hover)')
-const reducedMotion = matchMedia('(prefers-reduced-motion: reduce)')
 let active = null
 let attempt = 0
 
@@ -16,7 +15,7 @@ function stop() {
   if (video.readyState > 0) video.currentTime = 0
 }
 
-async function play(preview, loop = true) {
+async function play(preview) {
   if (active === preview) return
   stop()
   active = preview
@@ -25,7 +24,6 @@ async function play(preview, loop = true) {
   button.setAttribute('aria-pressed', 'true')
   video.src ||= video.dataset.src
   video.muted = true
-  video.loop = loop
   try {
     await video.play()
     if (active === preview && request === attempt) button.classList.add('is-playing')
@@ -52,7 +50,7 @@ function player(card) {
     if (active === preview) stop()
   }
   area.addEventListener('pointerenter', (event) => {
-    if (event.pointerType === 'mouse' && hover.matches) void play(preview, !reducedMotion.matches)
+    if (event.pointerType === 'mouse' && hover.matches) void play(preview)
   })
   area.addEventListener('pointerleave', (event) => {
     if (event.pointerType === 'mouse' && hover.matches) stopPreview()
@@ -62,7 +60,6 @@ function player(card) {
     else void play(preview)
   })
   button.addEventListener('blur', stopPreview)
-  video.addEventListener('ended', stopPreview)
   observer.observe(button)
   return (src, title) => {
     button.setAttribute('aria-label', document.body.dataset.action + ' · ' + title)
@@ -148,7 +145,6 @@ buttons('.categories', button => {
 })
 document.addEventListener('visibilitychange', () => { if (document.hidden) stop() })
 document.addEventListener('keydown', event => { if (event.key === 'Escape') stop() })
-reducedMotion.addEventListener('change', () => { if (reducedMotion.matches) stop() })
 search.addEventListener('input', filter)
 document.querySelector('#reset-filters').addEventListener('click', () => {
   search.value = ''

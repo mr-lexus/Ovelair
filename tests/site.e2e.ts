@@ -22,6 +22,7 @@ for (const [language, path] of [['en', '/docs/'], ['ru', '/docs/ru/']] as const)
     const preview = page.locator('[data-key=radar] button')
     await preview.hover()
     await expect(preview).toHaveClass(/is-playing/)
+    await expect(preview.locator('video')).toHaveJSProperty('loop', true)
     await expect(page.locator('.is-playing')).toHaveCount(1)
     await page.getByRole('searchbox').hover()
     await expect(preview).toHaveAttribute('aria-pressed', 'false')
@@ -56,7 +57,7 @@ test('mobile tap with reduced motion', async ({ browser }) => {
   }
 })
 
-test('при уменьшенной анимации наведение запускает демо без повтора', async ({ page }) => {
+test('демо повторяется до ухода курсора даже при уменьшенной анимации', async ({ page }) => {
   await page.emulateMedia({ reducedMotion: 'reduce' })
   await page.goto('/docs/')
   const demo = page.locator('.showcase .player')
@@ -64,16 +65,23 @@ test('при уменьшенной анимации наведение запу
   await expect(video).not.toHaveAttribute('src', /.+/)
   await demo.hover()
   await expect.poll(() => video.evaluate((v: HTMLVideoElement) => v.currentTime)).toBeGreaterThan(0)
-  await expect(video).toHaveJSProperty('loop', false)
+  await expect(video).toHaveJSProperty('loop', true)
   await video.evaluate((v: HTMLVideoElement) => { v.currentTime = v.duration - 0.1 })
+  await expect.poll(() => video.evaluate((v: HTMLVideoElement) =>
+    !v.paused && v.currentTime > 0 && v.currentTime < v.duration / 2
+  )).toBe(true)
+  await expect(demo).toHaveClass(/is-playing/)
+  await page.locator('.intro').hover()
   await expect(demo).toHaveAttribute('aria-pressed', 'false')
   await expect(video).toHaveJSProperty('paused', true)
+  await expect(video).toHaveJSProperty('currentTime', 0)
 
   await expect(page.locator('.hint span').first()).toBeVisible()
   await page.getByRole('searchbox').fill('tachometer')
   const preview = page.locator('[data-key=rpm] button')
   await preview.hover()
   await expect(preview).toHaveClass(/is-playing/)
+  await expect(preview.locator('video')).toHaveJSProperty('loop', true)
   await page.getByRole('searchbox').hover()
   await expect(preview.locator('video')).toHaveJSProperty('paused', true)
   await preview.press('Space')
