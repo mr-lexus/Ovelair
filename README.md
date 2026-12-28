@@ -2,7 +2,7 @@
 
 A free, customizable Windows HUD for Assetto Corsa and Assetto Corsa Competizione. Place car-width guides, timing and telemetry widgets over your cockpit. Start with a preset or build a dashboard from individual fields. The overlay detects the game window when you start a session. For radar, rivals and gaps in the original Assetto Corsa, copy the [Ovelair folder](assetto-corsa/apps/python/Ovelair) into the game's `apps/python` directory and enable Ovelair under Options → General → UI Modules. Restart the session.
 
-[Website and quick start](https://mr-lexus.github.io/Ovelair/) · [Сайт и инструкция](https://mr-lexus.github.io/Ovelair/ru/) · [Windows beta](https://github.com/mr-lexus/Ovelair/releases/tag/v0.5.0-beta.1)
+[Website and quick start](https://mr-lexus.github.io/Ovelair/) · [Сайт и инструкция](https://mr-lexus.github.io/Ovelair/ru/) · [Windows beta](https://github.com/mr-lexus/Ovelair/releases/tag/v0.5.1-beta.1)
 
 Оверлей для Assetto Corsa и Assetto Corsa Competizione на Windows x64. В библиотеке 77 позиций для габаритов, управления, темпа и гонки, включая готовые панели и пустой конструктор. Каждый виджет можно посмотреть на демоданных. Интерфейс доступен на русском и английском. Поддерживается один игровой монитор, включая ultrawide, в оконном режиме или без рамки. Игровой HUD рисует Rust через Direct2D и DirectComposition. Главное окно и редактор используют Microsoft Edge WebView2 Runtime. Каталог и предпросмотр показывают PNG из того же рендера на фиксированном кадре демотелеметрии.
 

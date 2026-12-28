@@ -46,6 +46,20 @@ fn cockpit_layouts_are_distinct_and_respond_to_the_shift_threshold() {
     }
 }
 
+// Compare just the changing glyphs, independent of the surrounding instrument.
+fn changed_bounds(a: &[u8], b: &[u8], width: usize) -> (usize, usize, usize, usize) {
+    let (mut left, mut right, mut top, mut bottom) = (width, 0, a.len() / (4 * width), 0);
+    for (i, (x, y)) in a.chunks_exact(4).zip(b.chunks_exact(4)).enumerate() {
+        if x != y {
+            left = left.min(i % width);
+            right = right.max(i % width);
+            top = top.min(i / width);
+            bottom = bottom.max(i / width);
+        }
+    }
+    (left, right, top, bottom)
+}
+
 #[test]
 fn cockpit_gear_stays_at_panel_center_on_every_page() {
     for key in cockpit_keys() {
@@ -57,17 +71,7 @@ fn cockpit_gear_stays_at_panel_center_on_every_page() {
                 let data = Data { sample: json!({"gear":gear}), ..Default::default() };
                 graphics::bitmap(&panel, &data, 516, 240, 1.).unwrap().0
             };
-            // Only the glyph changes, so its bounds are independent of the accent and background.
-            let (a, b) = (render(1), render(8));
-            let (mut left, mut right, mut top, mut bottom) = (516usize, 0usize, 240usize, 0usize);
-            for (i, (x, y)) in a.chunks_exact(4).zip(b.chunks_exact(4)).enumerate() {
-                if x != y {
-                    left = left.min(i % 516);
-                    right = right.max(i % 516);
-                    top = top.min(i / 516);
-                    bottom = bottom.max(i / 516);
-                }
-            }
+            let (left, right, top, bottom) = changed_bounds(&render(1), &render(8), 516);
             assert!(left < right && top < bottom, "{key} page {page}: missing gear");
             assert!(((left + right) / 2).abs_diff(258) <= 3, "{key} page {page}: x");
             assert!(((top + bottom) / 2).abs_diff(120) <= 3, "{key} page {page}: y");
@@ -393,6 +397,36 @@ fn combined_lamp_keeps_size_and_gives_tc_priority() {
     let (rgba, r) = graphics::bitmap(&scene, &data(false, false), 160, 120, 1.).unwrap();
     assert!(r.is_empty() && rgba.iter().all(|v| *v == 0));
 }
+#[test]
+fn rpm_stays_centered_with_optional_units_and_strip() {
+    for (style, columns, rpm, units, strip, assists) in [
+        ("lcd", 3, 8888, true, true, false),
+        ("lcd", 3, 18888, true, false, false),
+        ("lcd", 1, 8888, false, false, false),
+        ("theme", 3, 8888, true, true, false),
+        ("theme", 3, 8888, false, false, true),
+        ("theme", 1, 8888, false, true, true),
+    ] {
+        let render = |ink: &str| {
+            let panel = scene(json!({"widgets":[{"type":"extra","key":"dash-custom",
+                "at":{"x":0.5,"y":0.5},"options":{"panelStyle":style,"showTitle":false},
+                "dashboard":{"columns":columns,"cells":[
+                    {"key":"rpm","column":1,"row":1,"width":columns,"height":1,
+                     "options":{"showTitle":false,"valueColor":ink,"showUnits":units,
+                                "showScale":strip,"showAssists":assists}}
+                ]}}]}));
+            let data = Data { sample: json!({"rpm":rpm,"maxRpm":22000}), ..Default::default() };
+            graphics::bitmap(&panel, &data, 400, 180, 1.).unwrap().0
+        };
+        let (left, right, top, bottom) = changed_bounds(&render("#ffffff"), &render("#000000"), 400);
+        assert!(left < right && top < bottom, "{style} {rpm}: missing reading");
+        assert!((left + right + 1).abs_diff(400) <= 3, "{style} {rpm}: x {left}..{right}");
+        if !strip {
+            assert!((top + bottom + 1).abs_diff(180) <= 4, "{style} {rpm}: y {top}..{bottom}");
+        }
+    }
+}
+
 #[test]
 fn rpm_lamps_show_independent_interventions_in_wide_and_narrow_cells() {
     for columns in [1, 3] {

@@ -10,9 +10,10 @@ impl Content<'_> {
     // Keep the two interventions independent, even when both fire on the same frame.
     // Narrow custom cells stack the lamps above the RPM reading.
     pub(super) fn rpm_lights(&self, p: &mut Painter, ink: Color) -> Result<f32> {
-        let stacked = self.w < 210.;
+        let reading = self.opts["showReading"] != false;
+        let stacked = self.w < 210. && reading;
         let wide = self.w >= 300.;
-        let center = if stacked {
+        let center = if stacked || !reading {
             6.
         } else if wide {
             108.
@@ -20,8 +21,10 @@ impl Content<'_> {
             82.
         };
         let width = (self.w - 16. - center) / 2.;
-        let y = self.y + 2.;
         let h = if stacked { 28. } else { 35. };
+        let strip = !reading || self.opts["showScale"] != false;
+        let below = if stacked { 34. } else { 0. };
+        let y = self.body_center() - (h + below + if strip { 16. } else { 0. }) / 2.;
         for (left, name, signal, color) in [
             (true, "TC", self.data.tc_active, GOOD),
             (false, "ABS", self.data.abs_active, WARN),
@@ -60,27 +63,25 @@ impl Content<'_> {
                 true,
             )?;
         }
-        let rpm = if self.opts["showReading"] != false {
-            self.number("rpm", 0)
-        } else {
-            String::new()
-        };
-        let unit =
-            if self.opts["showUnits"] != false && self.opts["labels"] != false && !rpm.is_empty() {
-                self.tr("об/мин")
-            } else {
-                ""
-            };
+        let strip_y = y + h + below + 7.;
+        if !reading {
+            return Ok(strip_y);
+        }
+        let rpm = self.number("rpm", 0);
+        let units = self.opts["showUnits"] != false && self.opts["labels"] != false;
         if stacked {
-            p.text(&rpm, 9., y + h, self.w - 60., 34., 23., ink, true, false)?;
-            p.right(unit, self.w - 55., y + h, 46., 34., 11., self.muted, false)?;
-            Ok(y + h + 36.)
+            if units {
+                p.text(&rpm, 9., y + h, self.w - 60., 34., 23., ink, true, false)?;
+                p.right(self.tr("об/мин"), self.w - 55., y + h, 46., 34., 11., self.muted, false)?;
+            } else {
+                p.text(&rpm, 0., y + h, self.w, 34., 23., ink, true, true)?;
+            }
         } else {
             let size = if wide { 28. } else { 24. };
             p.text(
                 &rpm,
                 (self.w - center) / 2.,
-                y - 2.,
+                if units { y - 2. } else { y + (h - 26.) / 2. },
                 center,
                 26.,
                 size,
@@ -88,14 +89,24 @@ impl Content<'_> {
                 true,
                 true,
             )?;
-            p.text(unit, 0., y + 21., self.w, 15., 10., self.muted, false, true)?;
-            Ok(y + h + 8.)
+            if units {
+                p.text(self.tr("об/мин"), 0., y + 21., self.w, 15., 10., self.muted, false, true)?;
+            }
         }
+        Ok(strip_y)
     }
 
     pub(super) fn pedals(&self, p: &mut Painter) -> Result<()> {
         let n = if self.option("clutch") == true { 3 } else { 2 };
         let horizontal = self.option("direction") == "horizontal";
+        let labels = self.opts["labels"] != false;
+        let reading = self.opts["showReading"] != false;
+        let height = if horizontal {
+            n as f32 * 17.
+        } else {
+            43. + if reading { 19. } else { 0. } + if labels { 14. } else { 0. }
+        };
+        let top = self.body_center() - height / 2.;
         for (i, (k, label, c)) in [
             ("throttle", "Газ", color(&self.opts["gasColor"], GOOD)),
             ("brake", "Тормоз", color(&self.opts["brakeColor"], HOT)),
@@ -111,14 +122,13 @@ impl Content<'_> {
         {
             let val = self.num(k);
             let amount = val.unwrap_or_default().clamp(0., 1.) as f32;
-            let number = if self.opts["showReading"] == false {
+            let number = if !reading {
                 String::new()
             } else {
                 val.map_or_else(|| "—".into(), |v| format!("{:.0}%", v * 100.))
             };
-            let labels = self.opts["labels"] != false;
             if horizontal {
-                let y = self.y + i as f32 * 17.;
+                let y = top + i as f32 * 17.;
                 let x = if labels { 68. } else { 10. };
                 let width = self.w - x - if number.is_empty() { 10. } else { 46. };
                 if labels {
@@ -141,17 +151,17 @@ impl Content<'_> {
                 let width = (self.w - 8.) / n as f32;
                 let x = 4. + i as f32 * width;
                 let left = x + width / 2. - 13.;
-                p.rect(left, self.y, 26., 43., TRACK);
-                p.rect(left, self.y + 43. * (1. - amount), 26., 43. * amount, *c);
+                p.rect(left, top, 26., 43., TRACK);
+                p.rect(left, top + 43. * (1. - amount), 26., 43. * amount, *c);
                 if self.opts["showTicks"] != false {
                     for step in 1..8 {
-                        p.rect(left, self.y + step as f32 * 43. / 8., 26., 1., DARK);
+                        p.rect(left, top + step as f32 * 43. / 8., 26., 1., DARK);
                     }
                 }
                 p.text(
                     &number,
                     x,
-                    self.y + 45.,
+                    top + 45.,
                     width,
                     18.,
                     16.,
@@ -163,7 +173,7 @@ impl Content<'_> {
                     p.text(
                         self.tr(label),
                         x,
-                        self.y + 62.,
+                        top + if reading { 62. } else { 43. },
                         width,
                         14.,
                         9.,
@@ -429,8 +439,8 @@ impl Content<'_> {
     pub(super) fn spatial(&self, p: &mut Painter) -> Result<()> {
         let marker = self.opts["markerScale"].as_f64().unwrap_or(1.) as f32;
         let opponent = color(&self.opts["opponentColor"], WHITE);
+        let (x, y) = (self.w / 2., self.body_center());
         if self.key == "radar" {
-            let (x, y) = (self.w / 2., self.y + 66.);
             let r = 60.;
             let range = self.n("range").max(1.);
             self.inner(p, CELL, |p, c| p.circle(x, y, r, c, true));
@@ -459,7 +469,7 @@ impl Content<'_> {
                 p.right(
                     &label,
                     self.w - 46.,
-                    self.y + 117.,
+                    y + 51.,
                     36.,
                     16.,
                     10.,
@@ -535,7 +545,7 @@ impl Content<'_> {
                 return p.text(
                     self.tr("Нужен полный валидный круг"),
                     6.,
-                    self.y + 35.,
+                    y - 12.5,
                     self.w - 12.,
                     25.,
                     11.,
@@ -555,10 +565,10 @@ impl Content<'_> {
             }
             let scale = (194. / (xmax - xmin).max(1.)).min(102. / (ymax - ymin).max(1.));
             let project = |v: &Value| {
-                let (x, y) = xy(v);
+                let (px, py) = xy(v);
                 (
-                    self.w / 2. + (x - (xmax + xmin) / 2.) * scale,
-                    self.y + 60. - (y - (ymax + ymin) / 2.) * scale,
+                    x + (px - (xmax + xmin) / 2.) * scale,
+                    y - (py - (ymax + ymin) / 2.) * scale,
                 )
             };
             let stroke = self.opts["lineWidth"].as_f64().unwrap_or(3.) as f32;

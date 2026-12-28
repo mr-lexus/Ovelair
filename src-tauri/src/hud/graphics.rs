@@ -303,6 +303,22 @@ impl Painter {
         }
         Ok(self.formats[&key].clone())
     }
+    pub fn text_width(&mut self, s: &str, size: f32, bold: bool) -> Result<f32> {
+        let utf16: Vec<_> = s.encode_utf16().collect();
+        let format = self.format(size, bold, DWRITE_TEXT_ALIGNMENT_LEADING)?;
+        self.measure_width(&utf16, &format)
+    }
+
+    fn measure_width(&self, text: &[u16], format: &IDWriteTextFormat) -> Result<f32> {
+        let mut metrics = DWRITE_TEXT_METRICS::default();
+        unsafe {
+            self.fonts
+                .CreateTextLayout(text, format, 4096., 256.)?
+                .GetMetrics(&mut metrics)?;
+        }
+        Ok(metrics.width)
+    }
+
     fn aligned_text(
         &mut self,
         s: &str,
@@ -328,13 +344,7 @@ impl Painter {
         if scale != 1. {
             // Measure the actual glyphs. Quantize fitted sizes to bound the format cache.
             let format = self.format(size, bold, align)?;
-            let mut metrics = DWRITE_TEXT_METRICS::default();
-            unsafe {
-                self.fonts
-                    .CreateTextLayout(&utf16, &format, w, h)?
-                    .GetMetrics(&mut metrics)?;
-            }
-            let width_limit = size * w / metrics.width.max(1.);
+            let width_limit = size * w / self.measure_width(&utf16, &format)?.max(1.);
             let height_limit = h * if bold { 1. } else { 0.84 };
             size = ((size * scale).min(width_limit).min(height_limit) * 4.)
                 .floor()

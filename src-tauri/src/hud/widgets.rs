@@ -333,6 +333,10 @@ impl Content<'_> {
             _ => true,
         }
     }
+    fn body_center(&self) -> f32 {
+        header(self.key, self.opts) + self.body_h / 2.
+    }
+
     fn reading(&self, p: &mut Painter, value: &str, unit: &str, ink: u32) -> Result<()> {
         let w = self.w;
         let y = self.y;
@@ -369,6 +373,7 @@ impl Content<'_> {
         }
         let size = match self.key {
             "speed" if len >= 4 => 26.,
+            "speed" if unit.chars().count() > 4 => 30.,
             "speed" => 35.,
             "lap" if len >= 4 => 20.,
             "fuel" if len >= 5 => 30.,
@@ -385,24 +390,25 @@ impl Content<'_> {
             "fuel-plan" | "fuel-estimate" if len > 4 => 24.,
             _ => 27.,
         };
-        let single = matches!(
-            self.key,
-            "speed" | "fuel" | "coolant" | "lap" | "mandatory-pits" | "session"
-        );
-        let stacked = self.key == "fuel-estimate" && w <= 130.;
+        let single = match self.key {
+            "rpm" | "steering" | "progress" | "delta" => self.opts["showScale"] == false,
+            "sector" | "fuel-estimate" | "fuel-plan" => self.opts["showDetail"] == false,
+            "position" => self.option("showGaps") != true || w > 145.,
+            _ => true,
+        };
+        let stacked = self.key == "fuel-estimate" && w <= 130. && !unit.is_empty();
         let top = if single {
-            header(self.key, self.opts) + (self.body_h - 40.) / 2.
+            self.body_center() - if stacked { 29. } else { 20. }
         } else if stacked {
             y - 11.
         } else {
             y - 5.
         };
-        let center = stacked || matches!(self.key, "session" | "delta");
         let custom_text = p.value_scale != 1. || p.label_scale != 1.;
         let reserve = if stacked {
             0.
         } else if self.key == "position" && self.option("showGaps") == true && w > 145. {
-            w - 65.
+            w - 72.
         } else if self.key == "progress" && self.opts["showDecor"] != false {
             30.
         } else if self.key == "lap" && self.s()["validLap"] == true {
@@ -411,6 +417,15 @@ impl Content<'_> {
             0.
         } else {
             (unit.chars().count() as f32 * 7. + 5.).clamp(22., w * 0.48)
+        };
+        // Keep steering steady when the direction disappears at zero input.
+        let center = self.key == "rpm" || (reserve == 0. && self.key != "steering");
+        let left = if self.key == "rpm" { 9. + reserve } else { 9. };
+        let value_w = w - left - 9. - reserve;
+        let size = if self.key == "rpm" {
+            (value_w / (len as f32 * 0.56)).min(size)
+        } else {
+            size
         };
         let row_h = if custom_text
             && matches!(
@@ -430,9 +445,9 @@ impl Content<'_> {
         };
         p.text(
             value,
-            9.,
+            left,
             top + (40. - row_h) / 2.,
-            w - 18. - reserve,
+            value_w,
             row_h,
             size,
             ink,
@@ -468,11 +483,12 @@ impl Content<'_> {
             p.text(unit, 0., top + 31., w, 14., 10., self.muted, false, true)?;
         } else if !unit.is_empty() {
             let warning = self.key == "lap";
+            let unit_w = reserve - 3.;
             p.right(
                 unit,
-                w - 10. - reserve,
+                w - 10. - unit_w,
                 top + 5.,
-                reserve,
+                unit_w,
                 30.,
                 if self.key == "fuel" {
                     16.
@@ -488,24 +504,34 @@ impl Content<'_> {
         Ok(())
     }
     fn speed_stack(&self, p: &mut Painter, value: &str, unit: &str) -> Result<()> {
-        let y = header(self.key, self.opts) + (self.body_h - 70.) / 2.;
+        let y = self.body_center() - if unit.is_empty() { 25.5 } else { 35. };
         p.text(value, 0., y, self.w, 51., 48., self.ink, true, true)?;
         p.text(unit, 0., y + 49., self.w, 20., 13., self.muted, false, true)
     }
+    fn row_y(&self, index: usize) -> f32 {
+        let rows = match self.key {
+            "tyre-sets" => 1 + usize::from(self.option("showNext") == true),
+            "lap-times" => 1 + usize::from(self.option("showLast") == true)
+                + usize::from(self.option("showBest") == true),
+            _ => 2 + usize::from(self.opts["showDetail"] != false),
+        };
+        self.body_center() - rows as f32 * 10. + index as f32 * 20.
+    }
+
     fn row(&self, p: &mut Painter, index: usize, name: &str, value: &str, ink: u32) -> Result<()> {
-        let y = self.y + index as f32 * 20.;
+        let y = self.row_y(index);
+        let split = self.w * if self.key == "tyre-sets" { 0.5 } else { 0.45 };
         if index == 0 {
             self.inner(p, TILE, |p, c| p.rounded(6., y, self.w - 12., 20., 3., c));
         }
+        if self.opts["labels"] == false {
+            return p.text(value, 6., y, self.w - 12., 20., 16., ink, true, true);
+        }
         p.text(
-            if self.opts["labels"] != false {
-                self.tr(name)
-            } else {
-                ""
-            },
+            self.tr(name),
             11.,
             y,
-            self.w * 0.45 - 11.,
+            split - 11.,
             20.,
             11.,
             self.muted,
@@ -514,9 +540,9 @@ impl Content<'_> {
         )?;
         p.right(
             value,
-            self.w * 0.45,
+            split,
             y,
-            self.w * 0.55 - 11.,
+            self.w - split - 11.,
             20.,
             16.,
             ink,
@@ -598,7 +624,7 @@ impl Content<'_> {
                 p.rev_strip(
                     10.,
                     if self.opts["showReading"] == false && self.option("showAssists") != true {
-                        self.y + 16.
+                        self.body_center() - 4.5
                     } else {
                         strip_y
                     },
@@ -710,7 +736,7 @@ impl Content<'_> {
             "tyre-sets" if self.is_ac() => {
                 let compound = self.compound();
                 let size = ((self.w - 14.) / (compound.chars().count() as f32 * 0.6)).min(14.);
-                p.text(compound, 7., self.y, self.w - 14., 20., size, ink, true, true)?;
+                p.text(compound, 7., self.row_y(0), self.w - 14., 20., size, ink, true, true)?;
                 if self.option("showNext") == true {
                     self.row(p, 1, "Круг серии", &self.number("stintLap", 0), ink)?;
                 }
@@ -1048,7 +1074,7 @@ impl Content<'_> {
                 p.text(
                     &status,
                     10.,
-                    self.y + 41.,
+                    self.row_y(2) + 1.,
                     self.w - 20.,
                     17.,
                     if status.chars().count() > 27 {

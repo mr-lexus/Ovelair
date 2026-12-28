@@ -70,6 +70,14 @@ pub(super) fn draw(p: &mut Painter, scene: &Scene, w: &Widget, data: &Data) -> R
     let mph = scene.units["speed"] == "mph";
     let speed = ctx.fmt(ctx.num("speedKmh").map(|v| if mph { v / 1.609344 } else { v }), 0);
     let unit = ctx.tr(if mph { "миль/ч" } else { "км/ч" }).to_uppercase();
+    // Centre the two fonts as a single line, including short speeds and translated units.
+    let inline_speed = |p: &mut Painter, y: f32, size: f32, label: f32, bold: bool| -> Result<()> {
+        let digits = p.text_width(&speed, size, true)?;
+        let suffix = p.text_width(&unit, label, bold)?;
+        let left = (SIZE.0 - digits - 5. - suffix) / 2.;
+        p.text(&speed, left, y - size / 2., digits + 1., size, size, WHITE, true, false)?;
+        p.text(&unit, left + digits + 5., y - 10., suffix + 1., 20., label, DIM, bold, false)
+    };
     let highlight = if shift { RED } else { accent };
     let tc = w.options["tcBorder"] == true;
     let abs = w.options["absBorder"] == true;
@@ -106,7 +114,7 @@ pub(super) fn draw(p: &mut Painter, scene: &Scene, w: &Widget, data: &Data) -> R
             p.circle(258., 120., 34., highlight, true);
             centered_gear(p, &gear, 68., contrast(highlight))?;
             p.text(&speed, 214., 155., 88., 33., 34., WHITE, true, true)?;
-            p.text(&unit, 229., 185., 58., 16., 11., DIM, false, true)?;
+            p.text(&unit, 229., 183., 58., 16., 11., DIM, false, true)?;
 
             p.rounded(12., 12., 492., 26., 5., 0x211e19);
             p.text(&format!("{} RPM", ctx.number("rpm", 0)), 190., 13., 136., 24., 21., highlight, true, true)?;
@@ -130,10 +138,9 @@ pub(super) fn draw(p: &mut Painter, scene: &Scene, w: &Widget, data: &Data) -> R
             pulse_bar(p, rpm, accent, shift);
             p.right(&ctx.number("rpm", 0), 371., 10., 88., 40., 33., highlight, true)?;
             p.text("RPM", 465., 16., 40., 32., 13., DIM, true, false)?;
-            p.rounded(183., 57., 150., 108., 5., highlight);
+            p.rounded(183., 66., 150., 108., 5., highlight);
             centered_gear(p, &gear, 105., contrast(highlight))?;
-            p.right(&speed, 193., 165., 81., 39., 41., WHITE, true)?;
-            p.text(&unit, 279., 173., 50., 26., 12., DIM, false, false)?;
+            inline_speed(p, 191., 34., 12., false)?;
             grid(12., 342., 57., 162., 74.)
         }
         "dash-prism" => {
@@ -141,9 +148,8 @@ pub(super) fn draw(p: &mut Painter, scene: &Scene, w: &Widget, data: &Data) -> R
             p.text(&ctx.number("rpm", 0), 199., 14., 118., 35., 34., highlight, true, true)?;
             p.text("RPM", 218., 47., 80., 17., 12., DIM, true, true)?;
             centered_gear(p, &gear, 104., WHITE)?;
-            let split = if unit.chars().count() > 4 { 260. } else { 266. };
-            p.right(&speed, split - 54., 168., 54., 35., 31., WHITE, true)?;
-            p.text(&unit, split + 4., 173., 44., 26., 11., DIM, false, false)?;
+            let (size, label) = if unit.chars().count() > 4 { (28., 10.) } else { (31., 11.) };
+            inline_speed(p, 186., size, label, false)?;
             grid(12., 360., 18., 144., 82.)
         }
         "dash-orbit" => {
@@ -195,8 +201,7 @@ pub(super) fn draw(p: &mut Painter, scene: &Scene, w: &Widget, data: &Data) -> R
             let ink = contrast(highlight);
             centered_gear(p, &gear, 112., ink)?;
             p.rounded(185., 165., 146., 32., 3., BASE);
-            p.right(&speed, 194., 165., 78., 32., 34., WHITE, true)?;
-            p.text(&unit, 277., 168., 54., 28., 12., DIM, true, false)?;
+            inline_speed(p, 182., 34., 12., true)?;
             for i in 0..6 {
                 let c = if i < 3 {
                     GREEN
@@ -256,7 +261,7 @@ pub(super) fn draw(p: &mut Painter, scene: &Scene, w: &Widget, data: &Data) -> R
                 8.,
                 60.,
                 30.,
-                24.,
+                if ctx.num("rpm").is_some_and(|v| v >= 10000.) { 20. } else { 24. },
                 if shift { RED } else { WHITE },
                 true,
             )?;
@@ -277,8 +282,7 @@ pub(super) fn draw(p: &mut Painter, scene: &Scene, w: &Widget, data: &Data) -> R
             p.rect(190., 46., 136., 3., highlight);
             centered_gear(p, &gear, 111., highlight)?;
             p.rect(199., 164., 118., 1., RAIL);
-            p.right(&speed, 194., 166., 81., 35., 37., WHITE, true)?;
-            p.text(&unit, 280., 170., 46., 28., 11., DIM, false, false)?;
+            inline_speed(p, 184., 37., 11., false)?;
             grid(10., 348., 44., 158., 80.)
         }
     };

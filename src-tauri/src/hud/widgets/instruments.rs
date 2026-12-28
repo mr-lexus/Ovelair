@@ -88,7 +88,7 @@ impl Content<'_> {
         } else {
             Some(if mph { 220. } else { 360. })
         };
-        let (x, y) = (self.w * 0.5, self.y + 76.);
+        let (x, y) = (self.w * 0.5, self.body_center());
         let at = |t: f32, radius: f32| {
             let a = (140. + 260. * t).to_radians();
             (x + a.cos() * radius, y + a.sin() * radius)
@@ -126,12 +126,14 @@ impl Content<'_> {
                 if major && self.opts["showNumbers"] != false {
                     let (tx, ty) = at(t, 50.);
                     let n = i / 5 * step;
+                    // Leave room between adjacent three-digit speed labels at larger text scales.
+                    let height = if tach { 16. } else { 12. };
                     p.text(
                         &n.to_string(),
                         tx - 12.,
-                        ty - 8.,
+                        ty - height / 2.,
                         24.,
-                        16.,
+                        height,
                         11.,
                         c,
                         true,
@@ -183,9 +185,9 @@ impl Content<'_> {
         p.text(
             &self.fmt(value, 0),
             x - 37.,
-            y + 31.,
+            y + 37.,
             74.,
-            32.,
+            26.,
             25.,
             self.ink,
             true,
@@ -374,27 +376,34 @@ impl Content<'_> {
             return Ok(false);
         }
         let rpm = self.key == "rpm";
-        let width = if unit.is_empty() {
-            self.w
+        let unit_w = if unit.is_empty() {
+            0.
         } else {
-            self.w - if rpm { 64. } else { 44. }
+            let width = p.text_width(unit, 11., false)? * p.label_scale;
+            width.ceil().min(self.w * if rpm { 0.25 } else { 0.36 }) + 2.
         };
-        let n = value
+        let gap = if unit.is_empty() { 0. } else { 6. };
+        // RPM stays over the centre of the strip. Shorter fields centre the number and unit together.
+        let reserve = (unit_w + gap) * if rpm { 2. } else { 1. };
+        let advance = value
             .chars()
             .map(|c| if c.is_ascii_digit() { 0.66 } else { 0.22 })
             .sum::<f32>();
+        // The last digit ends before its advance. A leading 1 has only right-hand segments.
+        let leading = if value.starts_with('1') { 0.5 } else { 0. };
+        let span = advance - 0.16 - leading;
         let base = if rpm { 26. } else { self.body_h - 12. };
-        let h = (base * p.value_scale).min((width - 8.) / n).min(if rpm {
-            29.
+        let max_h = if rpm { 29. } else { (self.body_h - 6.) / 1.1 };
+        let h = (base * p.value_scale)
+            .min((self.w - reserve - 12.) / span.max(0.5))
+            .min(max_h);
+        let y = if rpm && self.opts["showScale"] != false {
+            self.y + 13. - h * 0.5
         } else {
-            self.body_h - 5.
-        });
-        let y = if rpm {
-            self.y
-        } else {
-            header(self.key, self.opts) + (self.body_h - h) * 0.5
+            self.body_center() - h * 0.5
         };
-        let mut x = (width - h * n) * 0.5 + 0.06 * h;
+        let left = (self.w - h * span - if rpm { 0. } else { reserve }) * 0.5;
+        let mut x = left - leading * h;
         let lines = [
             (0., 0., 0.5, 0.),
             (0.5, 0., 0.5, 0.5),
@@ -426,10 +435,10 @@ impl Content<'_> {
         if !unit.is_empty() {
             p.text(
                 unit,
-                width,
-                y,
-                self.w - width - 3.,
-                h,
+                if rpm { self.w - 9. - unit_w } else { left + span * h + gap },
+                y + h * 0.5 - 10.,
+                unit_w,
+                20.,
                 11.,
                 self.muted,
                 false,
