@@ -35,7 +35,14 @@ export function androidAssets() {
     demo: previewData(), acDemo: acPreview(previewData()),
   }
   const acc = Array.from({ length: 100 }, (_, i) => demoData(i * 100))
-  const demo = { acc, ac: acc.map(acPreview) }
+  // Keep the large historical arrays in mobile.json. Only three signals vary each tick.
+  const analysis = acc.map(({ sample }) => {
+    const race = sample!.race!
+    const { closing, delta, lane } = race.analysis!
+    delete race.analysis
+    return { closing, delta, lane }
+  })
+  const demo = { acc, ac: acc.map(acPreview), analysis }
   // Keep the checked-in assets stable across JS engines and avoid sub-pixel noise.
   const json = (value: unknown) => JSON.stringify(value, (_, n) =>
     typeof n === 'number' ? Math.round(n * 1e5) / 1e5 : n) + '\n'

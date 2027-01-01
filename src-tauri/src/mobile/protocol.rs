@@ -18,6 +18,8 @@ pub const VERSION: u32 = 1;
 pub enum Client {
     Hello {
         version: u32,
+        #[serde(default)]
+        analytics: bool,
         id: String,
         name: String,
         token: String,
@@ -25,6 +27,8 @@ pub enum Client {
         height: u32,
         #[serde(default)]
         safe: [u32; 4],
+        #[serde(default)]
+        fps: u16,
     },
     Save {
         revision: u64,
@@ -49,11 +53,15 @@ pub enum Client {
         height: u32,
         #[serde(default)]
         safe: [u32; 4],
+        #[serde(default)]
+        fps: u16,
     },
 }
 
 pub struct Hello {
     pub grant: Grant,
+    pub fps: u16,
+    pub analytics: bool,
     pub code: String,
     pub width: u32,
     pub height: u32,
@@ -71,6 +79,8 @@ impl Client {
     pub fn hello(self, transport: Transport, pin: &str) -> Result<Hello, &'static str> {
         let Client::Hello {
             version,
+            fps,
+            analytics,
             id,
             name,
             token,
@@ -110,6 +120,8 @@ impl Client {
         )[..12]
             .to_owned();
         Ok(Hello {
+            fps,
+            analytics,
             grant: Grant {
                 device: Device { id, name },
                 panel_id: None,
@@ -302,6 +314,8 @@ mod tests {
                 width: 960,
                 height: 540,
                 safe: [0; 4],
+                fps: 0,
+                analytics: false,
                 token: "01".repeat(32),
                 version,
             }

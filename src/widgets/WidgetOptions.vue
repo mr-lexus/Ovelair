@@ -1,8 +1,8 @@
 <script setup lang="ts">
-import { vt } from '../i18n'
+import { vt, locale } from '../i18n'
 import { computed } from 'vue'
 import { showTitle } from './catalog'
-import { displayWidgets } from '../bridge'
+import { displayWidgets, frame } from '../bridge'
 import type { Options } from './addons'
 import type { Extra, HudTheme } from '../model'
 import WidgetAppearance from './WidgetAppearance.vue'
@@ -24,6 +24,16 @@ function changeLabels(event: Event) {
     @change="options.showTitle = ($event.target as HTMLInputElement).checked" /> {{ vt('Показывать заголовок') }}</label>
   <label v-if="!entry || entry.appearance?.includes('labels')"><input type="checkbox" :checked="Boolean(options.labels ?? (widgetKey !== 'radar'))" @change="changeLabels" /> {{ vt(widgetKey === 'radar' ? 'Показывать дистанцию' : 'Показывать подписи') }}</label>
   <WidgetAppearance v-if="entry && !sideLights" :entry="entry" :options="options" :widget="widget" :panel="panel" :theme="theme" />
+  <template v-if="['pit-entry','corner-notes','speed-trap'].includes(widgetKey)">
+    <label>{{ locale === 'en' ? 'Track and layout' : 'Трасса и конфигурация' }}
+      <input v-model.trim="options.circuit" type="text" maxlength="128" placeholder="Valle Marina" />
+    </label>
+    <button v-if="frame.telemetry.sample?.race?.trackName" @click="options.circuit = frame.telemetry.sample.race.trackName">{{ frame.telemetry.sample.race.trackName }}</button>
+    <template v-if="widgetKey === 'corner-notes'">
+      <label>{{ locale === 'en' ? 'Corner' : 'Поворот' }} <input v-model.trim="options.corner" maxlength="20" /></label>
+      <label>{{ locale === 'en' ? 'Note' : 'Заметка' }} <input v-model.trim="options.note" maxlength="42" /></label>
+    </template>
+  </template>
   <WheelThresholds v-if="panel && ['pressure', 'tyre-temp', 'brake-temp'].includes(widgetKey)"
     :options="options" :field="widgetKey" />
   <details v-else-if="settings.length" :open="!!panel">

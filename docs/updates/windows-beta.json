@@ -1,0 +1,10 @@
+{
+  "version": "0.7.0-beta.1",
+  "channel": "beta",
+  "platform": "windows-x86_64",
+  "url": "https://github.com/mr-lexus/Ovelair/releases/download/v0.7.0-beta.1/Ovelair-Windows-0.7.0-beta.1-x64-setup.exe",
+  "sha256": "956d1986213670165a2b1350e9814d2c0ed66036260386e098ff849d87bd6984",
+  "bytes": 4641393,
+  "notes": "В каталоге 48 новых виджетов. На Android появились демо со свайпами, ручной лимит FPS и рамки ABS и TC для всех панелей. В Windows доступен поиск по справке. Обе платформы поддерживают обновления из приложения.\r\n\r\nExplore 48 new widgets, swipe through the Android demo, set a custom frame limit and enable ABS and TC borders on every dashboard. Windows adds searchable help. Both apps now support in-app updates.",
+  "signature": "dW50cnVzdGVkIGNvbW1lbnQ6IHNpZ25hdHVyZSBmcm9tIHRhdXJpIHNlY3JldCBrZXkKUlVTeUc2VVIzbVNpWWRWd0lCK3NmMVFJaDBTV1FrTE9zb3cxSE5VSXBETUJpRE5zdW1WbE5uVk1neGVKZk54VXVvOEFWY0hMYlNMTnoyOXpvUnNRQzhEUTVtbTR6bmM5RVF3PQp0cnVzdGVkIGNvbW1lbnQ6IHRpbWVzdGFtcDoxNzk4ODMyMTQ4CWZpbGU6T3ZlbGFpci1XaW5kb3dzLTAuNy4wLWJldGEuMS14NjQtc2V0dXAuZXhlCXZlcnNpb246MC43LjAtYmV0YS4xCmxTOHhoTDVIcUdBMTdTSFF5cnovTXlzNkllQ29JWFllNkdydlJuUTN0d1VyRmJlVVBNbk0wOTBqbHhicGlkcVZwY2h1Y0hwSlNxT09PN2NZR1pZMEJRPT0K"
+}

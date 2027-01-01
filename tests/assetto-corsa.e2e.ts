@@ -15,8 +15,8 @@ test('все карточки AC рисуются, а смена игры обн
   await simulator(page, 'assettoCorsa')
   await widgets.click()
   const cards = page.locator('.catalog-card')
-  await expect(cards).toHaveCount(99)
-  await expect(cards.locator('img[aria-busy=false]')).toHaveCount(99, { timeout: 20000 })
+  await expect(cards).toHaveCount(147)
+  await expect(cards.locator('img[aria-busy=false]')).toHaveCount(147, { timeout: 20000 })
   const empty = await cards.evaluateAll(async nodes => {
     const missing = []
     const canvas = document.createElement('canvas')

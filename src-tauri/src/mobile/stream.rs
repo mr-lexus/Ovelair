@@ -74,7 +74,8 @@ impl Stream {
             "pedals" | "inputs" | "steering" | "control-pad" | "understeer" | "steering-force" => {
                 self.controls = true
             }
-            "radar" => self.radar = true,
+            "radar" | "side-lights" => self.radar = true,
+            "grid-check" => { self.controls = true; self.instruments = true; }
             "map" => self.map = true,
             name if name.starts_with("dash-") => {
                 self.instruments = true;
@@ -220,6 +221,34 @@ mod tests {
                 assert_eq!(packet["history"].is_array(), sent && key == "lap-history");
             }
         }
+    }
+
+    #[test]
+    fn independent_analytics_subscriptions_never_require_another_widget() {
+        let catalog:Value=serde_json::from_str(include_str!("../../../src/widgets/catalog-data.json")).unwrap();
+        let mut feed=crate::telemetry::Feed::default();
+        feed.mobile_test_sample(10);
+        let snapshot=feed.mobile_test_sample(260);
+        let mut count=0;
+        for entry in catalog.as_array().unwrap().iter().filter(|w| w["analysis"]==true) {
+            let key=&entry["key"];
+            let mut stream=Stream::from_profile(&json!({"activeLayoutId":"x","layouts":{"x":{"extras":[{"key":key}]}}}));
+            let sample=stream.frame(None,snapshot.clone(),0).sample.unwrap();
+            assert!(sample["race"].is_object(),"{key}");
+            assert!(stream.frame(None,snapshot.clone(),20).sample.unwrap().get("race").is_none());
+            if key=="fuel-margin" {
+                assert!(sample.get("fuelLiters").is_some());
+                assert!(sample["race"].get("fuelToFinish").is_some());
+                assert!(sample["race"].get("standings").is_none());
+                assert!(sample["race"].get("analysis").is_none());
+            }
+            if key=="assist-trace" {
+                assert!(sample["race"]["analysis"].get("assist").is_some());
+                assert!(sample["race"]["analysis"].get("rivals").is_none());
+            }
+            count+=1;
+        }
+        assert_eq!(count,48);
     }
 
     #[test]

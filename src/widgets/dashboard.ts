@@ -26,7 +26,7 @@ const raceFields = new Set([
 ])
 export const dashboardWidgets = savedFields.filter(({ key, category }) =>
   category === 'Управление' || (category === 'Состояние машины' && key !== 'tyre-sets') ||
-  raceFields.has(key) || ['fuel', 'fuel-estimate', 'pit-limiter'].includes(key),
+  widgetByKey.get(key)?.analysis || raceFields.has(key) || ['fuel', 'fuel-estimate', 'pit-limiter'].includes(key),
 )
 type Slot = [key: string, column: number, row: number, width?: number, height?: number, options?: Options]
 const noTitle = { showTitle: false }

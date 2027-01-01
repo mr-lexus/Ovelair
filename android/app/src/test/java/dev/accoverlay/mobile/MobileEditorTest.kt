@@ -32,7 +32,7 @@ class MobileEditorTest {
 
     @Test fun guidePreviewsNeverAddCalibrationToMobileLayouts() {
         val guides = data.getJSONArray("guides").objects()
-        assertEquals(99, guides.size + catalog.size)
+        assertEquals(147, guides.size + catalog.size)
         for (item in guides) {
             val key = item.getString("key")
             val profile = previewProfile(data, initial, item)
@@ -46,7 +46,7 @@ class MobileEditorTest {
     }
 
     @Test fun allMobileTemplatesCanBeEditedWithoutChangingTheCatalog() {
-        assertEquals(96, catalog.size)
+        assertEquals(144, catalog.size)
         assertFalse(catalog.keys.any { it in setOf("markers", "grid", "gates") })
         catalog.forEach { (key, entry) ->
             val template = entry.getJSONObject("template")

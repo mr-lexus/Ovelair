@@ -931,6 +931,913 @@
     ]
   },
   {
+    "key": "side-lights",
+    "analysis": true,
+    "appearance": [
+      "values"
+    ],
+    "title": "Боковые огни",
+    "category": "Гонка",
+    "description": "Слева и справа независимо загораются огни, когда машины едут бок о бок.",
+    "settings": [
+      {
+        "key": "side",
+        "label": "Граница сбоку м",
+        "type": "number",
+        "default": 4,
+        "min": 1,
+        "max": 8,
+        "step": 0.5
+      }
+    ]
+  },
+  {
+    "key": "closing-speed",
+    "analysis": true,
+    "appearance": [
+      "values"
+    ],
+    "title": "Скорость сближения",
+    "category": "Гонка",
+    "description": "На сколько метров в секунду сокращается расстояние до машины впереди или сзади.",
+    "settings": [
+      {
+        "key": "rear",
+        "label": "Позади",
+        "type": "boolean",
+        "default": false
+      }
+    ]
+  },
+  {
+    "key": "battle-pack",
+    "analysis": true,
+    "appearance": [
+      "values"
+    ],
+    "title": "Группа борьбы",
+    "category": "Гонка",
+    "description": "Показывает плотную группу вокруг игрока и разрыв до следующей группы.",
+    "settings": [
+      {
+        "key": "interval",
+        "label": "Интервал с",
+        "type": "number",
+        "default": 1.5,
+        "min": 0.1,
+        "max": 10,
+        "step": 0.1
+      }
+    ]
+  },
+  {
+    "key": "pace-spread",
+    "analysis": true,
+    "appearance": [
+      "values"
+    ],
+    "title": "Темп пелотона",
+    "category": "Гонка",
+    "description": "Все пилоты на одной шкале времени. Видно, насколько плотна борьба по темпу.",
+    "settings": [
+      {
+        "key": "best",
+        "label": "Личные рекорды",
+        "type": "boolean",
+        "default": false
+      }
+    ]
+  },
+  {
+    "key": "gap-chart",
+    "analysis": true,
+    "appearance": [
+      "values"
+    ],
+    "title": "График отрывов",
+    "category": "Гонка",
+    "description": "Динамика отрыва до нескольких выбранных машин по кругам с отметками пит-стопов.",
+    "settings": [
+      {
+        "key": "car",
+        "label": "Номер машины · 0 авто",
+        "type": "number",
+        "default": 0,
+        "min": 0,
+        "max": 999,
+        "step": 1
+      }
+    ]
+  },
+  {
+    "key": "catch-time",
+    "analysis": true,
+    "appearance": [
+      "values"
+    ],
+    "title": "Прогноз погони",
+    "category": "Гонка",
+    "description": "Оценивает, через сколько кругов игрок настигнет цель и хватит ли дистанции.",
+    "settings": []
+  },
+  {
+    "key": "clear-track",
+    "analysis": true,
+    "appearance": [
+      "values"
+    ],
+    "title": "Свободное место на трассе",
+    "category": "Гонка",
+    "description": "Хватит ли интервала до соседей впереди и сзади, чтобы начать быстрый круг без помех.",
+    "settings": [
+      {
+        "key": "front",
+        "label": "Впереди с",
+        "type": "number",
+        "default": 3,
+        "min": 0.5,
+        "max": 20,
+        "step": 0.5
+      },
+      {
+        "key": "back",
+        "label": "Позади с",
+        "type": "number",
+        "default": 2,
+        "min": 0.5,
+        "max": 20,
+        "step": 0.5
+      }
+    ]
+  },
+  {
+    "key": "position-chart",
+    "analysis": true,
+    "appearance": [
+      "values"
+    ],
+    "title": "История мест",
+    "category": "Гонка",
+    "description": "Линии показывают, где игрок и выбранные соперники менялись позициями.",
+    "settings": [
+      {
+        "key": "car",
+        "label": "Номер машины · 0 авто",
+        "type": "number",
+        "default": 0,
+        "min": 0,
+        "max": 999,
+        "step": 1
+      }
+    ]
+  },
+  {
+    "key": "qualifying-exit",
+    "analysis": true,
+    "appearance": [
+      "values"
+    ],
+    "title": "Последний выезд в квалификации",
+    "category": "Темп",
+    "description": "Показывает, до какого момента можно начать выездной круг и успеть открыть быстрый.",
+    "settings": [
+      {
+        "key": "out",
+        "label": "Выездной круг с",
+        "type": "number",
+        "default": 120,
+        "min": 20,
+        "max": 1200,
+        "step": 1
+      },
+      {
+        "key": "margin",
+        "label": "Запас с",
+        "type": "number",
+        "default": 10,
+        "min": 0,
+        "max": 180,
+        "step": 1
+      }
+    ]
+  },
+  {
+    "key": "target-position",
+    "analysis": true,
+    "appearance": [
+      "values"
+    ],
+    "title": "До выбранного места",
+    "category": "Темп",
+    "description": "Разница между лучшим кругом пилота и временем на выбранном месте в квалификации.",
+    "settings": [
+      {
+        "key": "rank",
+        "label": "Целевое место",
+        "type": "number",
+        "default": 3,
+        "min": 1,
+        "max": 100,
+        "step": 1
+      }
+    ]
+  },
+  {
+    "key": "race-feed",
+    "analysis": true,
+    "appearance": [
+      "values"
+    ],
+    "title": "Лента гонки",
+    "category": "Темп",
+    "description": "Кратко показывает смену лидера, новый рекорд, флаг и изменение позиции.",
+    "settings": []
+  },
+  {
+    "key": "laps-led",
+    "analysis": true,
+    "appearance": [
+      "values"
+    ],
+    "title": "Круги лидирования",
+    "category": "Темп",
+    "description": "Кто и сколько кругов шёл первым, какой отрезок лидерства оказался самым длинным.",
+    "settings": []
+  },
+  {
+    "key": "pace-plan",
+    "analysis": true,
+    "appearance": [
+      "values"
+    ],
+    "title": "План темпа",
+    "category": "Темп",
+    "description": "Показывает, сколько времени накоплено в запасе или проиграно к заданному плану за серию кругов.",
+    "settings": [
+      {
+        "key": "pace",
+        "label": "Цель с",
+        "type": "number",
+        "default": 107,
+        "min": 10,
+        "max": 1200,
+        "step": 0.1
+      }
+    ]
+  },
+  {
+    "key": "clean-run",
+    "analysis": true,
+    "appearance": [
+      "values"
+    ],
+    "title": "Серия чистых кругов",
+    "category": "Темп",
+    "description": "Считает текущую и лучшую серию валидных кругов и показывает прогресс до цели тренировки.",
+    "settings": [
+      {
+        "key": "goal",
+        "label": "Цель в кругах",
+        "type": "number",
+        "default": 5,
+        "min": 1,
+        "max": 100,
+        "step": 1
+      }
+    ]
+  },
+  {
+    "key": "extra-lap",
+    "analysis": true,
+    "appearance": [
+      "values"
+    ],
+    "title": "Ещё один круг",
+    "category": "Темп",
+    "description": "В гонке по времени показывает два возможных финишных круга и расход на дополнительный круг.",
+    "settings": []
+  },
+  {
+    "key": "stint-compare",
+    "analysis": true,
+    "appearance": [
+      "values"
+    ],
+    "title": "Сравнение отрезков",
+    "category": "Темп",
+    "description": "До и после посещения боксов сравниваются длина отрезка, средний и лучший круг, расход.",
+    "settings": []
+  },
+  {
+    "key": "fuel-margin",
+    "analysis": true,
+    "appearance": [
+      "values"
+    ],
+    "title": "Баланс топлива",
+    "category": "Топливо и условия",
+    "description": "Сколько литров останется сверх резерва или сколько не хватит до финиша.",
+    "settings": [
+      {
+        "key": "reserve",
+        "label": "Резерв л",
+        "type": "number",
+        "default": 1,
+        "min": 0,
+        "max": 30,
+        "step": 0.1
+      }
+    ]
+  },
+  {
+    "key": "fuel-target",
+    "analysis": true,
+    "appearance": [
+      "values"
+    ],
+    "title": "Целевой расход",
+    "category": "Топливо и условия",
+    "description": "Показывает допустимый расход на круг и необходимую экономию до выбранного пит-стопа.",
+    "settings": [
+      {
+        "key": "reserve",
+        "label": "Резерв л",
+        "type": "number",
+        "default": 1,
+        "min": 0,
+        "max": 30,
+        "step": 0.1
+      },
+      {
+        "key": "stop",
+        "label": "Круг остановки · 0 финиш",
+        "type": "number",
+        "default": 0,
+        "min": 0,
+        "max": 999,
+        "step": 1
+      }
+    ]
+  },
+  {
+    "key": "fuel-window",
+    "analysis": true,
+    "appearance": [
+      "values"
+    ],
+    "title": "Топливное окно",
+    "category": "Топливо и условия",
+    "description": "Показывает первый круг, когда следующего бака хватит до финиша, и последний круг на текущем баке.",
+    "settings": [
+      {
+        "key": "reserve",
+        "label": "Резерв л",
+        "type": "number",
+        "default": 1,
+        "min": 0,
+        "max": 30,
+        "step": 0.1
+      }
+    ]
+  },
+  {
+    "key": "stint-limit",
+    "analysis": true,
+    "appearance": [
+      "values"
+    ],
+    "title": "Ограничение отрезка",
+    "category": "Топливо и условия",
+    "description": "Что закончится раньше — топливо или заданное время за рулём.",
+    "settings": [
+      {
+        "key": "limit",
+        "label": "Лимит мин",
+        "type": "number",
+        "default": 60,
+        "min": 1,
+        "max": 240,
+        "step": 1
+      },
+      {
+        "key": "left",
+        "label": "Остаток при подключении мин · 0 неизвестно",
+        "type": "number",
+        "default": 0,
+        "min": 0,
+        "max": 240,
+        "step": 1
+      }
+    ]
+  },
+  {
+    "key": "pit-visits",
+    "analysis": true,
+    "appearance": [
+      "values"
+    ],
+    "title": "Визиты соперников в боксы",
+    "category": "Топливо и условия",
+    "description": "У каждого пилота видны круги посещения боксов, длительность визитов и текущая серия кругов.",
+    "settings": [
+      {
+        "key": "car",
+        "label": "Номер машины · 0 авто",
+        "type": "number",
+        "default": 0,
+        "min": 0,
+        "max": 999,
+        "step": 1
+      }
+    ]
+  },
+  {
+    "key": "pit-rejoin",
+    "analysis": true,
+    "appearance": [
+      "values"
+    ],
+    "title": "Позиция после пит-стопа",
+    "category": "Топливо и условия",
+    "description": "Оценивает место возвращения и показывает, между кем окажется игрок.",
+    "settings": [
+      {
+        "key": "loss",
+        "label": "Потеря с",
+        "type": "number",
+        "default": 26,
+        "min": 0,
+        "max": 180,
+        "step": 0.5
+      }
+    ]
+  },
+  {
+    "key": "pit-entry",
+    "analysis": true,
+    "appearance": [
+      "values"
+    ],
+    "title": "Подъезд к пит-лейну",
+    "category": "Топливо и условия",
+    "description": "До линии ограничения видны расстояние и превышение скорости относительно заданного лимита.",
+    "settings": [
+      {
+        "key": "mark",
+        "label": "Точка на круге %",
+        "type": "number",
+        "default": 95,
+        "min": 0,
+        "max": 99.9,
+        "step": 0.1
+      },
+      {
+        "key": "speed",
+        "label": "Лимит км/ч",
+        "type": "number",
+        "default": 50,
+        "min": 20,
+        "max": 160,
+        "step": 1
+      }
+    ]
+  },
+  {
+    "key": "pit-minimum",
+    "analysis": true,
+    "appearance": [
+      "values"
+    ],
+    "title": "Минимум времени в боксах",
+    "category": "Топливо и условия",
+    "description": "Обратный отсчёт от въезда до истечения заданного лигой минимума на пит-лейне.",
+    "settings": [
+      {
+        "key": "minimum",
+        "label": "Минимум с",
+        "type": "number",
+        "default": 60,
+        "min": 0,
+        "max": 300,
+        "step": 1
+      }
+    ]
+  },
+  {
+    "key": "pressure-target",
+    "analysis": true,
+    "appearance": [
+      "values"
+    ],
+    "title": "Давление относительно цели",
+    "category": "Состояние машины",
+    "description": "Для каждого колеса видно, на сколько нужно поднять или снизить давление до личной цели.",
+    "settings": [
+      {
+        "key": "psi",
+        "label": "Цель psi",
+        "type": "number",
+        "default": 26.8,
+        "min": 10,
+        "max": 50,
+        "step": 0.1
+      }
+    ]
+  },
+  {
+    "key": "tyre-warmup",
+    "analysis": true,
+    "appearance": [
+      "values"
+    ],
+    "title": "Прогрев шин",
+    "category": "Состояние машины",
+    "description": "Какие шины вышли в заданный рабочий диапазон и перестали заметно меняться по кругам.",
+    "settings": [
+      {
+        "key": "psi",
+        "label": "Цель psi",
+        "type": "number",
+        "default": 26.8,
+        "min": 10,
+        "max": 50,
+        "step": 0.1
+      },
+      {
+        "key": "lower",
+        "label": "Минимум °C",
+        "type": "number",
+        "default": 75,
+        "min": 0,
+        "max": 120,
+        "step": 1
+      },
+      {
+        "key": "upper",
+        "label": "Максимум °C",
+        "type": "number",
+        "default": 95,
+        "min": 20,
+        "max": 180,
+        "step": 1
+      }
+    ]
+  },
+  {
+    "key": "pressure-drop",
+    "analysis": true,
+    "appearance": [
+      "values"
+    ],
+    "title": "Падение давления",
+    "category": "Состояние машины",
+    "description": "Сигнал при устойчивом падении давления одного колеса относительно его прогретого состояния. Сигнал не подтверждает прокол.",
+    "settings": [
+      {
+        "key": "drop",
+        "label": "Падение psi",
+        "type": "number",
+        "default": 0.7,
+        "min": 0.1,
+        "max": 5,
+        "step": 0.1
+      }
+    ]
+  },
+  {
+    "key": "set-log",
+    "analysis": true,
+    "appearance": [
+      "values"
+    ],
+    "title": "Журнал комплектов",
+    "category": "Состояние машины",
+    "description": "Для каждого комплекта видны пройденные круги и диапазоны давления и температуры.",
+    "settings": []
+  },
+  {
+    "key": "brake-heat",
+    "analysis": true,
+    "appearance": [
+      "values"
+    ],
+    "title": "Перегрев тормозов",
+    "category": "Состояние машины",
+    "description": "Сколько времени каждый диск провёл выше заданной температуры и как быстро он остыл.",
+    "settings": [
+      {
+        "key": "frontC",
+        "label": "Передняя ось °C",
+        "type": "number",
+        "default": 750,
+        "min": 50,
+        "max": 1300,
+        "step": 10
+      },
+      {
+        "key": "rearC",
+        "label": "Задняя ось °C",
+        "type": "number",
+        "default": 650,
+        "min": 50,
+        "max": 1300,
+        "step": 10
+      }
+    ]
+  },
+  {
+    "key": "slip-zones",
+    "analysis": true,
+    "appearance": [
+      "values"
+    ],
+    "title": "Блокировки и пробуксовка",
+    "category": "Состояние машины",
+    "description": "Оценка сильного скольжения при торможении и разгоне по колёсам и участкам.",
+    "settings": [
+      {
+        "key": "slip",
+        "label": "Скольжение %",
+        "type": "number",
+        "default": 20,
+        "min": 5,
+        "max": 100,
+        "step": 1
+      }
+    ]
+  },
+  {
+    "key": "travel-zones",
+    "analysis": true,
+    "appearance": [
+      "values"
+    ],
+    "title": "Ход подвески по участкам",
+    "category": "Состояние машины",
+    "description": "Показывает использованный диапазон хода и места превышения заданной границы по колёсам.",
+    "settings": [
+      {
+        "key": "travel",
+        "label": "Предел мм",
+        "type": "number",
+        "default": 65,
+        "min": 5,
+        "max": 200,
+        "step": 1
+      }
+    ]
+  },
+  {
+    "key": "setup-log",
+    "analysis": true,
+    "appearance": [
+      "values"
+    ],
+    "title": "Журнал настроек машины",
+    "category": "Состояние машины",
+    "description": "При изменении настройки показывает старое и новое значения, время и номер круга.",
+    "settings": []
+  },
+  {
+    "key": "delta-trace",
+    "analysis": true,
+    "appearance": [
+      "values"
+    ],
+    "title": "Дельта по дистанции",
+    "category": "Управление",
+    "description": "Кривая показывает, на каком участке отрыв от эталона вырос или исчез.",
+    "settings": []
+  },
+  {
+    "key": "assist-trace",
+    "analysis": true,
+    "appearance": [
+      "values"
+    ],
+    "title": "Срабатывания ABS и TC",
+    "category": "Управление",
+    "description": "Две полосы вдоль круга показывают, где вмешивалась каждая система.",
+    "settings": []
+  },
+  {
+    "key": "brake-point",
+    "analysis": true,
+    "appearance": [
+      "values"
+    ],
+    "title": "Точка торможения",
+    "category": "Управление",
+    "description": "На сколько метров или процентов круга раньше либо позже пилот начал тормозить относительно эталона.",
+    "settings": []
+  },
+  {
+    "key": "brake-release",
+    "analysis": true,
+    "appearance": [
+      "values"
+    ],
+    "title": "Отпускание тормоза",
+    "category": "Управление",
+    "description": "Показывает, как пилот ослабляет нажатие на тормоз при входе в поворот и где резко отпускает педаль.",
+    "settings": []
+  },
+  {
+    "key": "throttle-exit",
+    "analysis": true,
+    "appearance": [
+      "values"
+    ],
+    "title": "Выход на полный газ",
+    "category": "Управление",
+    "description": "Сколько занял выход с поворота на полный газ и сколько раз пришлось отпустить педаль.",
+    "settings": []
+  },
+  {
+    "key": "pedal-transition",
+    "analysis": true,
+    "appearance": [
+      "values"
+    ],
+    "title": "Переход между педалями",
+    "category": "Управление",
+    "description": "Где и сколько времени пилот ехал накатом или одновременно нажимал газ и тормоз.",
+    "settings": []
+  },
+  {
+    "key": "shift-log",
+    "analysis": true,
+    "appearance": [
+      "values"
+    ],
+    "title": "Обороты при переключениях",
+    "category": "Управление",
+    "description": "На каких оборотах пилот повышает передачу и сколько времени остаётся у заданной границы оборотов.",
+    "settings": [
+      {
+        "key": "rpmTarget",
+        "label": "Порог об/мин",
+        "type": "number",
+        "default": 7500,
+        "min": 1000,
+        "max": 20000,
+        "step": 100
+      }
+    ]
+  },
+  {
+    "key": "steering-corrections",
+    "analysis": true,
+    "appearance": [
+      "values"
+    ],
+    "title": "Коррекции рулём",
+    "category": "Управление",
+    "description": "Какие повороты потребовали больше всего повторных движений рулём.",
+    "settings": []
+  },
+  {
+    "key": "corner-notes",
+    "analysis": true,
+    "appearance": [
+      "values"
+    ],
+    "title": "Следующий поворот",
+    "category": "Темп",
+    "description": "Название, направление, расстояние и собственная короткая заметка перед поворотом.",
+    "settings": [
+      {
+        "key": "mark",
+        "label": "Точка на круге %",
+        "type": "number",
+        "default": 95,
+        "min": 0,
+        "max": 99.9,
+        "step": 0.1
+      },
+      {
+        "key": "right",
+        "label": "Правый поворот",
+        "type": "boolean",
+        "default": true
+      }
+    ]
+  },
+  {
+    "key": "time-loss",
+    "analysis": true,
+    "appearance": [
+      "values"
+    ],
+    "title": "Где потеряно время",
+    "category": "Темп",
+    "description": "Три участка с наибольшей потерей относительно собственного лучшего круга.",
+    "settings": []
+  },
+  {
+    "key": "racing-line",
+    "analysis": true,
+    "appearance": [
+      "values"
+    ],
+    "title": "Сравнение траекторий",
+    "category": "Темп",
+    "description": "Показывает, где текущая линия разошлась с эталонной и как сместилась точка выхода.",
+    "settings": [
+      {
+        "key": "zone",
+        "label": "Участок 1–20",
+        "type": "number",
+        "default": 8,
+        "min": 1,
+        "max": 20,
+        "step": 1
+      }
+    ]
+  },
+  {
+    "key": "corner-speed",
+    "analysis": true,
+    "appearance": [
+      "values"
+    ],
+    "title": "Скорость в повороте",
+    "category": "Темп",
+    "description": "Сравнивает скорость на входе, минимальную скорость, передачу и скорость выхода с эталоном.",
+    "settings": [
+      {
+        "key": "zone",
+        "label": "Участок 1–20",
+        "type": "number",
+        "default": 8,
+        "min": 1,
+        "max": 20,
+        "step": 1
+      }
+    ]
+  },
+  {
+    "key": "speed-trap",
+    "analysis": true,
+    "appearance": [
+      "values"
+    ],
+    "title": "Контрольная точка скорости",
+    "category": "Темп",
+    "description": "Скорость на выбранной отметке каждого круга и лучший результат за сессию.",
+    "settings": [
+      {
+        "key": "mark",
+        "label": "Точка на круге %",
+        "type": "number",
+        "default": 95,
+        "min": 0,
+        "max": 99,
+        "step": 1
+      }
+    ]
+  },
+  {
+    "key": "grid-check",
+    "analysis": true,
+    "appearance": [
+      "values"
+    ],
+    "title": "Подготовка к старту",
+    "category": "Темп",
+    "description": "Перед стартом видны отклонение руля от центра, включённая передача и нажатие педалей.",
+    "settings": [
+      {
+        "key": "armed",
+        "label": "Показывать на старте",
+        "type": "boolean",
+        "default": true
+      }
+    ]
+  },
+  {
+    "key": "pace-fuel",
+    "analysis": true,
+    "appearance": [
+      "values"
+    ],
+    "title": "Темп и расход",
+    "category": "Темп",
+    "description": "Показывает, какой ценой по времени на последних кругах удалось сэкономить топливо.",
+    "settings": []
+  },
+  {
+    "key": "weather-change",
+    "analysis": true,
+    "appearance": [
+      "values"
+    ],
+    "title": "Условия с выезда",
+    "category": "Топливо и условия",
+    "description": "Показывает изменение температуры воздуха и трассы с выезда и круги, когда поменялось сцепление.",
+    "settings": []
+  },
+  {
     "key": "dash-duel-pro",
     "panelStyle": "sport",
     "title": "Борьба",

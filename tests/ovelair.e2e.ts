@@ -1,12 +1,12 @@
 import { expectDrawing } from './hud-image'
 import { expect, test } from '@playwright/test'
 
-test('каталог показывает 99 примеров и добавляет выбранный виджет без ACC', async ({ page }) => {
+test('каталог показывает 147 примеров и добавляет выбранный виджет без ACC', async ({ page }) => {
   await page.goto('/')
   await page.getByRole('button', { name: 'Виджеты', exact: true }).click()
-  await expect(page.locator('.catalog-card')).toHaveCount(99)
+  await expect(page.locator('.catalog-card')).toHaveCount(147)
   await page.getByRole('combobox', { name: 'Категория виджетов' }).selectOption('Гонка')
-  await expect(page.locator('.catalog-card')).toHaveCount(16)
+  await expect(page.locator('.catalog-card')).toHaveCount(24)
   const search = page.getByRole('searchbox', { name: 'Поиск виджетов' })
   await search.fill('радар')
   await expect(page.locator('.catalog-card')).toHaveCount(1)

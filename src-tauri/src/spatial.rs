@@ -67,17 +67,17 @@ impl Point3 {
 
 #[derive(Debug, Clone, PartialEq, Serialize)]
 pub struct RadarPoint {
-    id: i32,
-    x: f32,
-    y: f32,
+    pub(super) id: i32,
+    pub(super) x: f32,
+    pub(super) y: f32,
 }
 
 #[derive(Debug, Clone, PartialEq, Serialize)]
 pub struct CarPoint {
     id: i32,
     #[serde(flatten)]
-    point: Point,
-    player: bool,
+    pub(super) point: Point,
+    pub(super) player: bool,
 }
 
 pub struct SpatialFrame {

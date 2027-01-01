@@ -1,0 +1,6 @@
+{
+  "platform": "android",
+  "channel": "stable",
+  "package": "dev.accoverlay.mobile",
+  "versionCode": 0
+}

@@ -169,9 +169,15 @@ try {
   await activateExistingInstance()
   await main.getByRole('switch', { name: 'Деморежим' }).click()
   await expect(main.locator('.connection')).toContainText('Деморежим')
+  // WebView2 accepts CDP clicks even when the native window is in the background.
+  // The editor deliberately hides on loss of Windows focus.
+  await main.bringToFront()
+  win('focus-main')
+  await expect.poll(() => win('inspect').mainForeground).toBe(true)
   await main.getByRole('button', { name: 'Редактировать поверх игры' }).click()
   await expect(hud.getByText('Редактор оверлея', { exact: true })).toBeVisible()
   await expect.poll(() => win('inspect').visible).toBe(true)
+  await expect.poll(() => win('inspect').hudForeground).toBe(true)
   expect(win('driving').visible).toBe(false)
   const edit = win('inspect')
   console.log('Editor window:', edit)
@@ -275,6 +281,30 @@ try {
     }
     await expect(autostart).not.toBeChecked()
   }
+  const version = JSON.parse(readFileSync(new URL('../package.json', import.meta.url), 'utf8')).version
+  await main.getByRole('button', { name: 'Обновления', exact: true }).click()
+  const updates = main.locator('.update-panel')
+  await expect(updates.locator('h2')).toContainText('v' + version)
+  await expect(updates.getByRole('combobox')).toHaveValue(version.includes('-') ? 'beta' : 'stable')
+  if (process.argv.includes('--published')) {
+    const check = updates.getByRole('button', { name: 'Проверить обновления' })
+    await check.click({ timeout: 65000 })
+    await expect(updates.getByRole('status')).toHaveText('Новых версий нет.', { timeout: 65000 })
+    await main.getByRole('button', { name: 'Приложения', exact: true }).click()
+    const discover = main.locator('.discover iframe')
+    await expect(discover).toHaveAttribute('sandbox', '')
+    await expect(discover.contentFrame().locator('h1')).toHaveText('SimGym', { timeout: 20000 })
+    console.log('PASS: public update channel and SimGym in WebView2')
+  }
+  await main.getByRole('button', { name: 'Виджеты', exact: true }).click()
+  await main.locator('[data-widget="fuel-margin"] .catalog-preview-button').click()
+  await main.getByRole('dialog').getByRole('button', { name: 'Справка' }).click()
+  const help = main.locator('.handbook')
+  await expect(help.getByRole('heading', { name: 'Баланс топлива' })).toBeVisible()
+  await help.getByRole('searchbox').fill('дистанции')
+  await help.getByRole('button', { name: 'Дельта по дистанции' }).click()
+  await expect(help.getByRole('heading', { name: 'Дельта по дистанции' })).toBeVisible()
+  console.log('PASS: packaged version, default update channel and widget help')
   await main.getByRole('button', { name: 'Развернуть', exact: true }).click()
   await expect.poll(() => win('inspect').mainMaximized).toBe(true)
   await main.getByRole('button', { name: 'Восстановить', exact: true }).click()

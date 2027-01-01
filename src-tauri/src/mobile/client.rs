@@ -28,7 +28,7 @@ fn authenticate<S: Read + Write>(
     wire: &mut Wire<S>,
     transport: Transport,
     pin: &str,
-) -> io::Result<String> {
+) -> io::Result<(String, u16, bool)> {
     let start = Instant::now();
     let mut hello: Hello = loop {
         if start.elapsed() >= Duration::from_secs(5) {
@@ -74,7 +74,7 @@ fn authenticate<S: Read + Write>(
                     bytes_per_second: 0,
                 });
                 s.notify(app);
-                return Ok(id);
+                return Ok((id, hello.fps, hello.analytics));
             }
             if !announced {
                 if s.status
@@ -113,7 +113,9 @@ fn authenticate<S: Read + Write>(
                     width,
                     height,
                     safe,
+                    fps,
                 } if viewport(width, height, safe) => {
+                    hello.fps = fps;
                     hello.safe = safe;
                     hello.width = width;
                     hello.height = height;
@@ -136,8 +138,11 @@ pub fn serve<S: Read + Write>(
     static NEXT_LEASE: AtomicU64 = AtomicU64::new(1);
     let lease = NEXT_LEASE.fetch_add(1, Ordering::Relaxed);
     let mut wire = Wire::new(socket);
-    let result = authenticate(app, mobile, generation, lease, &mut wire, transport, pin)
-        .and_then(|device| stream_panel(app, mobile, lease, &device, wire, transport));
+    let result = authenticate(app, mobile, generation, lease, &mut wire, transport, pin).and_then(
+        |(device, fps, analytics)| {
+            stream_panel(app, mobile, lease, &device, wire, transport, fps, analytics)
+        },
+    );
     let mut s = mobile.session.lock().unwrap();
     // Stale readers must not clear a newer connection, even for the same phone.
     if s.connected(lease) || s.status.requests.iter().any(|p| p.lease == lease) {
@@ -148,6 +153,41 @@ pub fn serve<S: Read + Write>(
     result
 }
 
+fn has_new_widgets(v: &serde_json::Value) -> bool {
+    match v {
+        serde_json::Value::Object(o) => {
+            o.get("key")
+                .and_then(|k| k.as_str())
+                .is_some_and(acc_overlay::hud::is_analysis)
+                || o.values().any(has_new_widgets)
+        }
+        serde_json::Value::Array(a) => a.iter().any(has_new_widgets),
+        _ => false,
+    }
+}
+fn compatible(
+    profile: &serde_json::Value,
+    analytics: bool,
+) -> std::borrow::Cow<'_, serde_json::Value> {
+    if analytics || !has_new_widgets(profile) {
+        return std::borrow::Cow::Borrowed(profile);
+    }
+    let mut copy = profile.clone();
+    if let Some(layouts) = copy["layouts"].as_object_mut() {
+        for layout in layouts.values_mut() {
+            if let Some(widgets) = layout["extras"].as_array_mut() {
+                widgets.retain(|w| !has_new_widgets(w));
+            }
+        }
+    }
+    std::borrow::Cow::Owned(copy)
+}
+fn frame_period(transport: Transport, fps: u16) -> Duration {
+    let requested = if fps == 0 { 60 } else { fps };
+    let capacity = if transport == Transport::Tcp { 240 } else { 25 };
+    Duration::from_secs_f64(1.0 / requested.clamp(10, capacity) as f64)
+}
+
 fn stream_panel<S: Read + Write>(
     app: &impl Events,
     mobile: &Mobile,
@@ -155,6 +195,8 @@ fn stream_panel<S: Read + Write>(
     device: &str,
     mut wire: Wire<S>,
     transport: Transport,
+    fps: u16,
+    analytics: bool,
 ) -> io::Result<()> {
     let mut revision = None;
     let mut preview_version = None;
@@ -164,13 +206,7 @@ fn stream_panel<S: Read + Write>(
     let mut last_input = Instant::now();
     let mut stats = last_input;
     let mut next = last_input;
-    let period = Duration::from_secs_f64(
-        1.0 / if transport == Transport::Tcp {
-            60.0
-        } else {
-            25.0
-        },
-    );
+    let mut period = frame_period(transport, fps);
     let mut welcomed = false;
     loop {
         let input = if welcomed { wire.receive(false)? } else { None };
@@ -192,7 +228,9 @@ fn stream_panel<S: Read + Write>(
                     width,
                     height,
                     safe,
+                    fps,
                 } if viewport(width, height, safe) => {
+                    period = frame_period(transport, fps);
                     connected.width = width;
                     connected.height = height;
                     connected.safe = safe;
@@ -216,6 +254,14 @@ fn stream_panel<S: Read + Write>(
                     }
                 }
                 command @ (Client::Save { .. } | Client::Reset { .. }) => {
+                    if !analytics
+                        && s.panel(device)
+                            .is_ok_and(|p| has_new_widgets(&p.saved.profile))
+                    {
+                        drop(s);
+                        wire.send(&json!({"type":"error","message":"Update Ovelair Mobile to edit this layout."}))?;
+                        continue;
+                    }
                     drop(s);
                     let result = mobile.change(app, Some(lease), |book| match command {
                         Client::Save { revision, profile } => book.save(device, profile, revision),
@@ -243,13 +289,14 @@ fn stream_panel<S: Read + Write>(
             let saved = &panel.saved;
             if revision != Some(saved.revision) {
                 let kind = if welcomed { "profile" } else { "welcome" };
+                let profile = compatible(&saved.profile, analytics);
                 messages.push(json!({
-                    "type":kind, "version":VERSION, "profile":saved.profile, "revision":saved.revision,
+                    "type":kind, "version":VERSION, "profile":profile, "revision":saved.revision,
                     "links":saved.links,
                 }));
                 revision = Some(saved.revision);
                 welcomed = true;
-                stream = Stream::from_profile(&saved.profile);
+                stream = Stream::from_profile(&profile);
                 if panel.preview {
                     preview_version = None;
                 }
@@ -262,8 +309,11 @@ fn stream_panel<S: Read + Write>(
             }
             if preview_version != Some(panel.version) {
                 if preview_version.is_some() || panel.preview {
-                    messages.push(json!({"type":"preview","profile":panel.preview.then_some(panel.effective.as_ref())}));
-                    stream = Stream::from_profile(&panel.effective);
+                    let effective = compatible(&panel.effective, analytics);
+                    messages.push(
+                        json!({"type":"preview","profile":panel.preview.then_some(&effective)}),
+                    );
+                    stream = Stream::from_profile(&effective);
                 }
                 preview_version = Some(panel.version);
             }
@@ -314,4 +364,35 @@ fn stream_panel<S: Read + Write>(
         }
         thread::sleep(next - now);
     }
+}
+
+#[test]
+fn legacy_peers_get_a_read_only_compatible_copy() {
+    let source = json!({"layouts":{"one":{"extras":[{"key":"speed"},{"key":"fuel-margin"}]}}});
+    assert_eq!(
+        compatible(&source, false)["layouts"]["one"]["extras"]
+            .as_array()
+            .unwrap()
+            .len(),
+        1
+    );
+    assert_eq!(
+        compatible(&source, true)["layouts"]["one"]["extras"]
+            .as_array()
+            .unwrap()
+            .len(),
+        2
+    );
+    assert_eq!(
+        frame_period(Transport::Tcp, 0),
+        Duration::from_secs_f64(1. / 60.)
+    );
+    assert_eq!(
+        frame_period(Transport::Tcp, 120),
+        Duration::from_secs_f64(1. / 120.)
+    );
+    assert_eq!(
+        frame_period(Transport::Bluetooth, 120),
+        Duration::from_millis(40)
+    );
 }

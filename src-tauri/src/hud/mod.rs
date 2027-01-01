@@ -144,6 +144,10 @@ static APPEARANCE: LazyLock<HashMap<String, Value>> = LazyLock::new(|| {
         .expect("appearance settings")
 });
 
+pub fn is_analysis(key: &str) -> bool {
+    CATALOG.get(key).is_some_and(|v|v["analysis"]==true)
+}
+
 pub fn known_widget(key: &str) -> bool {
     CATALOG.contains_key(key)
 }

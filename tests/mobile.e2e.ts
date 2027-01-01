@@ -19,7 +19,7 @@ test('экран телефона поворачивается, сохраняе
   await expect.poll(() => canvas.evaluate(el => el.clientWidth / el.clientHeight)).toBeCloseTo(.45, 2)
   await expect(page.getByRole('button', { name: 'Калибровка' })).toHaveCount(0)
   await page.getByRole('button', { name: 'Добавить виджет' }).click()
-  await expect(page.locator('.catalog-card')).toHaveCount(96)
+  await expect(page.locator('.catalog-card')).toHaveCount(144)
   await page.locator('[data-widget="radar"] button').click()
   const size = page.getByRole('slider', { name: /^Размер/ })
   await size.press('End')

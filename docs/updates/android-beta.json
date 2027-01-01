@@ -1,0 +1,12 @@
+{
+  "version": "0.3.0-beta.1",
+  "versionCode": 4,
+  "tag": "0.7.0-beta.1",
+  "package": "dev.accoverlay.mobile",
+  "channel": "beta",
+  "platform": "android",
+  "url": "https://github.com/mr-lexus/Ovelair/releases/download/v0.7.0-beta.1/Ovelair-Mobile-0.3.0-beta.1.apk",
+  "sha256": "cbf175c3ff4a36fde25ae7278adcff12e5adba6f097ef20c8de1fb815df85571",
+  "bytes": 3974672,
+  "notes": "В каталоге 48 новых виджетов. На Android появились демо со свайпами, ручной лимит FPS и рамки ABS и TC для всех панелей. В Windows доступен поиск по справке. Обе платформы поддерживают обновления из приложения.\r\n\r\nExplore 48 new widgets, swipe through the Android demo, set a custom frame limit and enable ABS and TC borders on every dashboard. Windows adds searchable help. Both apps now support in-app updates."
+}

@@ -36,6 +36,7 @@ class MainActivity : ComponentActivity() {
 
     private val prefs by lazy { getSharedPreferences("display", MODE_PRIVATE) }
     private val handler = Handler(Looper.getMainLooper())
+    private lateinit var updates: Updates
     private lateinit var ui: Ui
     private lateinit var root: FrameLayout
     private lateinit var stage: FrameLayout
@@ -63,7 +64,13 @@ class MainActivity : ComponentActivity() {
     private var keyboard = Viewport.noCutout
     private var edge = false
     private var protect = true
+    private val gallery by lazy { DemoGallery(ui.assets) }
+    private var galleryProfile: JSONObject? = null
     private var demoAc = false
+    private var demoStart = 0L
+    private var frameIndex = -1
+    private var demoTime = 0L
+    private var demoCaption: TextView? = null
     private var demoFrames: JSONObject? = null
     private var firstStart = true
     private var running = false
@@ -85,11 +92,18 @@ class MainActivity : ComponentActivity() {
 
     private fun readAsset(name: String) = assets.open(name).bufferedReader().use { JSONObject(it.readText()) }
     private val online get() = sync.online && link.connected
-    private val displayed get() = if (screen == Screen.HUD && online) preview ?: sync.saved else sync.current
+    private val displayed get() = when {
+        screen == Screen.DEMO -> galleryProfile ?: sync.current
+        screen == Screen.HUD && online -> preview ?: sync.saved
+        else -> sync.current
+    }
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         ui = Ui(this, readAsset("mobile.json"))
+        updates = Updates(this, ui) {
+            running && screen == Screen.HOME && !sync.sending && phase !in listOf("live", "paused", "stale")
+        }
         val initial = ui.assets.getJSONObject("profile").copyJson()
         if (Locale.getDefault().language != "ru") {
             initial.put("locale", "en")
@@ -163,6 +177,7 @@ class MainActivity : ComponentActivity() {
         val metrics = resources.displayMetrics
         return Viewport.of(root.width.takeIf { it > 0 } ?: metrics.widthPixels,
             root.height.takeIf { it > 0 } ?: metrics.heightPixels, cutout)
+            .copy(fps = hud.limit(SystemClock.uptimeMillis()))
     }
 
     private fun applyInsets(layout: JSONObject) {
@@ -198,14 +213,22 @@ class MainActivity : ComponentActivity() {
         scanned = null
         if (resume != null) connections.start(resume)
         else if (firstStart && prefs.getBoolean("autoConnect", true)) connections.last?.let(connections::start)
+        if (firstStart) updates.check(background = true)
         firstStart = false
         tick.run()
         if (screen == Screen.DEMO) demo.run()
     }
 
+    override fun onDestroy() {
+        updates.close()
+        updates.cancel()
+        super.onDestroy()
+    }
+
     override fun onStop() {
         running = false
         handler.removeCallbacksAndMessages(null)
+        hud.removeCallbacks(demo)
         hud.visibility = View.GONE
         link.stopDiscovery()
         disconnect()
@@ -272,7 +295,7 @@ class MainActivity : ComponentActivity() {
                         refreshHud()
                     } else {
                         if (previous == "demo") {
-                            handler.removeCallbacks(demo)
+                            hud.removeCallbacks(demo)
                             demoFrames = null
                         }
                         hud.setTelemetry(data, link)
@@ -343,7 +366,7 @@ class MainActivity : ComponentActivity() {
             // use the same local fixtures as the desktop catalog.
             demoAc = simulator == "assettoCorsa"
             loadDemo()
-            handler.removeCallbacks(demo)
+            hud.removeCallbacks(demo)
             demo.run()
         } else if (live) {
             hud.setTelemetry(latestTelemetry ?: JSONObject().put("phase", "waiting"), link)
@@ -430,10 +453,15 @@ class MainActivity : ComponentActivity() {
     private fun show(next: Screen) {
         screen = next
         if (next != Screen.EDIT) editor = null
-        if (next != Screen.DEMO) demoFrames = null
+        if (next != Screen.DEMO) {
+            demoFrames = null
+            galleryProfile = null
+            demoCaption = null
+        }
+        frameIndex = -1
         ui.english = sync.current.optString("locale") == "en"
         link.language = if (ui.english) "en" else "ru"
-        handler.removeCallbacks(demo)
+        hud.removeCallbacks(demo)
         controls.removeAllViews()
         controls.setOnTouchListener(null)
         homeStatus = null
@@ -444,6 +472,13 @@ class MainActivity : ComponentActivity() {
         hud.fpsLimit = prefs.getInt("fps", 0)
         stage.keepScreenOn = display
         window.attributes = window.attributes.apply {
+            val modes = root.display?.supportedModes.orEmpty().filter {
+                it.physicalWidth == root.display?.mode?.physicalWidth && it.physicalHeight == root.display?.mode?.physicalHeight
+            }
+            val wanted = hud.fpsLimit
+            preferredRefreshRate = if (!display) 0f else
+                modes.filter { wanted > 0 && it.refreshRate + .5f >= wanted }.minOfOrNull { it.refreshRate }
+                    ?: modes.maxOfOrNull { it.refreshRate } ?: 0f
             val brightness = prefs.getInt("brightness", 0)
             screenBrightness = if (display && brightness > 0) brightness / 100f else -1f
         }
@@ -584,10 +619,29 @@ class MainActivity : ComponentActivity() {
             }
         }.apply { isEnabled = !sync.sending })
         content.add(heading(tr("Экран", "Display")))
-        val fps = listOf(0, 30, 60)
-        content.add(select("FPS", listOf(tr("Авто", "Auto"), "30", "60"), fps.indexOf(prefs.getInt("fps", 0))) {
-            prefs.edit().putInt("fps", fps[it]).apply()
-        })
+        val fps = listOf(0, 30, 60, 75, 120)
+        val auto = tr("Авто", "Auto")
+        fun caption() = "FPS   ·   " + (hud.fpsLimit.takeIf { it > 0 }?.toString() ?: auto) + "  ▾"
+        lateinit var rate: android.widget.Button
+        fun saveRate(value: Int) {
+            prefs.edit().putInt("fps", value).apply()
+            hud.fpsLimit = value
+            rate.text = caption()
+            updateViewport()
+        }
+        rate = button(caption()) {
+            choose("FPS", listOf(auto, "30", "60", "75", "120", tr("Своё значение…", "Custom…")),
+                fps.indexOf(hud.fpsLimit).let { if (it < 0) fps.size else it }) { index ->
+                if (index < fps.size) saveRate(fps[index])
+                else prompt("FPS  ·  1–480", (hud.fpsLimit.takeIf { it > 0 } ?: 90).toString(), 6,
+                    android.text.InputType.TYPE_CLASS_NUMBER) { value ->
+                    customRate(value)?.let { saveRate(it); true } ?: false
+                }
+            }
+        }
+        content.add(rate)
+        content.add(label(tr("Частоту ограничивают экран, игра и соединение. Bluetooth передаёт до 25 Гц.",
+            "The screen, game and link determine actual FPS. Bluetooth sends up to 25 Hz."), 13, MUTED))
         content.add(slider(tr("Яркость HUD, % · 0 по системе", "HUD brightness, % · 0 for system"),
             prefs.getInt("brightness", 0).toDouble(), 0.0, 100.0, 1.0) {
             prefs.edit().putInt("brightness", it.toInt()).apply()
@@ -595,6 +649,11 @@ class MainActivity : ComponentActivity() {
         check("portrait", tr("Портретная ориентация", "Portrait orientation"), false)
         check("locked", tr("Блокировать свайпы в заезде", "Lock swipes while driving"), false)
         check("metrics", tr("Показывать FPS и задержку", "Show FPS and latency"), false)
+        val releases = column()
+        updates.display(releases)
+        content.add(releases)
+        content.add(button(tr("Другие приложения · SimGym", "More apps · SimGym")) { discover() })
+        dialog.setOnDismissListener { updates.close() }
         content.add(heading(tr("Запуск", "Startup")))
         check("autoConnect", tr("Подключаться к последнему ПК", "Reconnect to last PC"), true)
         check("autoHud", tr("Открывать HUD при подключении", "Open HUD on connection"), false)
@@ -613,8 +672,24 @@ class MainActivity : ComponentActivity() {
     private fun startDemo(ac: Boolean) {
         demoAc = ac
         demoOffsets = JSONObject()
+        galleryProfile = gallery.preview(sync.current)
+        demoStart = SystemClock.uptimeMillis()
         show(Screen.DEMO)
         loadDemo()
+    }
+
+    private fun demoPage(step: Int) {
+        gallery.move(step)
+        galleryProfile = gallery.preview(sync.current)
+        refreshHud()
+        updateStatus()
+    }
+
+    private fun cyclePage() {
+        val count = ui.assets.getJSONArray("pages").length()
+        val key = gallery.key
+        demoOffsets.put(key, (demoOffsets.optInt(key) + 1) % count)
+        refreshHud()
     }
 
     private var loadingDemo = false
@@ -632,14 +707,45 @@ class MainActivity : ComponentActivity() {
         }.start()
     }
 
+    private val continuous = listOf("speedKmh", "rpm", "steering", "brake", "clutch", "throttle", "fuelLiters", "deltaMs")
     private val demo = object : Runnable {
         override fun run() {
             if (!running || !playingDemo) return
-            val data = demoFrames?.getJSONArray(if (demoAc) "ac" else "acc")
-            val packet = if (data == null) ui.assets.getJSONObject(if (demoAc) "acDemo" else "demo")
-                else data.getJSONObject(((SystemClock.uptimeMillis() / 100) % data.length()).toInt())
-            hud.setTelemetry(packet)
-            handler.postDelayed(this, 100)
+            val now = SystemClock.uptimeMillis()
+            val interval = 1_000_000_000L / hud.limit(now)
+            val stamp = System.nanoTime()
+            if (stamp + 500_000 >= demoTime) {
+                demoTime = if (stamp - demoTime > interval) stamp + interval else demoTime + interval
+                val elapsed = now - if (screen == Screen.DEMO) demoStart else 0L
+                val data = demoFrames?.getJSONArray(if (demoAc) "ac" else "acc")
+                val base = ui.assets.getJSONObject(if (demoAc) "acDemo" else "demo")
+                val index = if (data == null) -2 else ((elapsed / 100) % data.length()).toInt()
+                if (frameIndex != index) {
+                    frameIndex = index
+                    if (data == null) hud.setTelemetry(base) else {
+                        val packet = data.getJSONObject(index)
+                        val sample = packet.getJSONObject("sample")
+                        val history = base.getJSONObject("sample").getJSONObject("race").getJSONObject("analysis")
+                        val analysis = demoFrames!!.getJSONArray("analysis").getJSONObject(index)
+                        if (!analysis.has("demo")) {
+                            // Reference shared lap history while preserving this tick's changing values.
+                            for (key in history.keys()) if (!analysis.has(key)) analysis.put(key, history.get(key))
+                        }
+                        sample.getJSONObject("race").put("analysis", analysis)
+                        val next = data.getJSONObject((index + 1) % data.length()).getJSONObject("sample")
+                        val blend = JSONObject()
+                        for (key in continuous) {
+                            if (key == "rpm" && sample.optInt("gear") != next.optInt("gear")) continue
+                            if (!next.isNull(key)) blend.put(key, next.get(key))
+                        }
+                        packet.put("blend", blend)
+                        hud.setTelemetry(packet)
+                    }
+                }
+                if (data != null) hud.interpolate((elapsed % 100) / 100f)
+            }
+            hud.removeCallbacks(this)
+            hud.postOnAnimation(this)
         }
     }
 
@@ -651,14 +757,14 @@ class MainActivity : ComponentActivity() {
             override fun onFling(first: MotionEvent?, last: MotionEvent, vx: Float, vy: Float): Boolean {
                 if (locked || first == null || abs(vx) <= abs(vy) || abs(last.x - first.x) < dp(40)) return false
                 val step = if (last.x > first.x) -1 else 1
+                if (screen == Screen.DEMO) {
+                    demoPage(step)
+                    return true
+                }
                 val target = pageTarget(displayed.layout(), catalog, hud.regions(),
                     first.x * hud.sceneWidth / hud.width.coerceAtLeast(1),
                     first.y * hud.sceneHeight / hud.height.coerceAtLeast(1)) ?: return false
-                if (screen == Screen.DEMO) {
-                    val count = ui.assets.getJSONArray("pages").length()
-                    demoOffsets.put(target, (demoOffsets.optInt(target) + step + count) % count)
-                    refreshHud()
-                } else if (online) link.send(JSONObject().put("type", "page").put("step", step).put("widgetId", target))
+                if (online) link.send(JSONObject().put("type", "page").put("step", step).put("widgetId", target))
                 return true
             }
         })
@@ -667,6 +773,30 @@ class MainActivity : ComponentActivity() {
             setPadding(dp(9), dp(3), dp(9), dp(3))
             setBackgroundColor(0xc00b0e13.toInt())
             controls.addView(this, FrameLayout.LayoutParams(WRAP_CONTENT, WRAP_CONTENT, Gravity.TOP or Gravity.END))
+        }
+        if (screen == Screen.DEMO) {
+            val bar = row().apply {
+                setPadding(dp(10), 0, dp(10), dp(6))
+                add(button("‹") { demoPage(-1) })
+                demoCaption = label("", 13, LIME, true).apply {
+                    gravity = Gravity.CENTER
+                    maxLines = 2
+                    setOnClickListener {
+                        if (gallery.current.has("cockpit")) cyclePage()
+                        else choose(tr("Виджеты", "Widgets"), gallery.items.map { title(it.getString("key")) }, gallery.index) {
+                            demoPage(it - gallery.index)
+                        }
+                    }
+                }
+                add(demoCaption!!, 1f)
+                add(button("›") { demoPage(1) })
+            }
+            controls.addView(bar, FrameLayout.LayoutParams(MATCH_PARENT, WRAP_CONTENT, Gravity.BOTTOM))
+            controls.addView(button(if (demoAc) "AC" else "ACC") {
+                demoAc = !demoAc
+                frameIndex = -1
+                show(Screen.DEMO)
+            }, FrameLayout.LayoutParams(WRAP_CONTENT, WRAP_CONTENT, Gravity.TOP or Gravity.START))
         }
         if (!prefs.getBoolean("hintSeen", false)) {
             toast(tr("Удерживайте экран для выхода", "Hold the screen to exit"))
@@ -681,6 +811,7 @@ class MainActivity : ComponentActivity() {
             if (now - sampleStart >= 1000) {
                 val samples = link.samples
                 frequency = ((samples - previousSamples).coerceAtLeast(0) * 1000.0 / (now - sampleStart)).roundToInt()
+                if (online && screen == Screen.HUD) updateViewport()
                 previousSamples = samples
                 sampleStart = now
             }
@@ -717,6 +848,12 @@ class MainActivity : ComponentActivity() {
             text = listOfNotNull(connections.active, "$game $state", rate, cost,
                 "${stage.width} × ${stage.height}", tr("Версия профиля", "Profile revision") +
                     "   " + if (sync.online) sync.revision.toString() else "—").joinToString("\n\n")
+        }
+        demoCaption?.let {
+            val item = gallery.current
+            val title = tr((if (demoAc) item.optJSONObject("ac") ?: item else item).getString("title"))
+            val hint = if (item.has("cockpit")) tr(" · Страница ↻", " · Page ↻") else "  ▾"
+            it.text = "${gallery.index + 1}/${gallery.items.size}   $title$hint"
         }
         banner?.apply {
             val note = when {

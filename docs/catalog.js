@@ -160,3 +160,58 @@ function updateBackLink() {
 }
 window.addEventListener('scroll', updateBackLink, { passive: true })
 updateBackLink()
+
+// Reuse the catalog's own localized clips. A video is requested only after a gesture.
+const phone = document.querySelector('.phone-screen')
+const film = phone.querySelector('video')
+const still = phone.querySelector('img')
+const phoneTitle = document.querySelector('.phone-switch span')
+const mobile = cards.filter(({card}) => !['markers','grid','gates'].includes(card.dataset.key))
+let phoneIndex = -1
+let startPoint
+let moved = false
+function pausePhone() {
+  film.pause()
+  phone.setAttribute('aria-pressed', 'false')
+}
+function browse(step = 0) {
+  stop()
+  pausePhone()
+  if (phoneIndex < 0) phoneIndex = step < 0 ? mobile.length - 1 : 0
+  else phoneIndex = (phoneIndex + step + mobile.length) % mobile.length
+  const { card } = mobile[phoneIndex]
+  const title = card.querySelector('h3').textContent
+  phoneTitle.textContent = (phoneIndex + 1) + ' / ' + mobile.length + '  ·  ' + title
+  still.src = card.querySelector('img').src
+  still.alt = title
+  const clip = card.querySelector('video').dataset.src
+  if (film.getAttribute('src') !== clip) film.src = clip
+  film.muted = true
+  phone.setAttribute('aria-pressed', 'true')
+  film.play().catch(() => { if (film.getAttribute('src') === clip) pausePhone() })
+}
+phone.addEventListener('click', () => {
+  if (moved) { moved = false; return }
+  if (film.paused) browse()
+  else pausePhone()
+})
+phone.addEventListener('pointerdown', e => {
+  moved = false
+  startPoint = e.clientX
+  phone.setPointerCapture(e.pointerId)
+})
+phone.addEventListener('pointerup', e => {
+  const offset = e.clientX - startPoint
+  if (Math.abs(offset) > 40) { moved = true; browse(offset > 0 ? -1 : 1) }
+})
+for (const button of document.querySelectorAll('.phone-switch button')) {
+  button.addEventListener('click', () => browse(Number(button.dataset.step)))
+}
+phone.addEventListener('keydown', e => {
+  if (e.key === 'ArrowLeft' || e.key === 'ArrowRight') browse(e.key === 'ArrowLeft' ? -1 : 1)
+  if (e.key === 'Escape') pausePhone()
+})
+new IntersectionObserver(entries => {
+  if (!entries[0].isIntersecting) pausePhone()
+}).observe(phone)
+document.addEventListener('visibilitychange', () => { if (document.hidden) pausePhone() })

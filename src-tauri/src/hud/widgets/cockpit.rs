@@ -80,19 +80,8 @@ pub(super) fn draw(p: &mut Painter, scene: &Scene, w: &Widget, data: &Data) -> R
         p.text(&unit, left + digits + 5., y - 10., suffix + 1., 20., label, DIM, bold, false)
     };
     let highlight = if shift { RED } else { accent };
-    let tc = w.options["tcBorder"] == true;
-    let abs = w.options["absBorder"] == true;
-    let thickness = w.options["assistBorderWidth"].as_f64().unwrap_or(3.).clamp(1., 8.) as f32;
-    // Reserve room before the intervention so the indicators don't jump on activation.
-    let wide_border = (tc || abs) && thickness > 4.;
-    // Match the combined indicator's priority if a telemetry frame sets both flags.
-    let border = if tc && data.tc_active == Some(true) {
-        Some(color(&w.options["tcBorderColor"], GREEN))
-    } else if abs && data.abs_active == Some(true) {
-        Some(color(&w.options["absBorderColor"], WARN))
-    } else {
-        None
-    };
+    let (border, thickness) = assist_border(w, data);
+    let wide_border = (w.options["tcBorder"] == true || w.options["absBorder"] == true) && thickness > 4.;
     background(p, border, thickness);
 
     let grid = |left, right, top: f32, width, row: f32| {

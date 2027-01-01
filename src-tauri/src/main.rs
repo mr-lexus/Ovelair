@@ -8,6 +8,7 @@ mod platform;
 mod runtime;
 mod signals;
 mod telemetry;
+mod updates;
 use config::{DEFAULT_KEY, DEFAULT_VISIBILITY_KEY, FALLBACK_VISIBILITY_KEY, Saved, Store};
 use runtime::{Frame, Shared};
 use serde_json::Value;
@@ -224,6 +225,13 @@ fn toggle_visibility(app: &AppHandle) -> Result<(), String> {
     Ok(())
 }
 
+#[tauri::command]
+fn open_trainer(window: WebviewWindow, russian: bool) -> Result<(), String> {
+    main_only(&window)?;
+    let url = if russian { "https://mr-lexus.github.io/SimGym/ru/" } else { "https://mr-lexus.github.io/SimGym/" };
+    std::process::Command::new("explorer.exe").arg(url).spawn().map(|_| ()).map_err(|e|e.to_string())
+}
+
 fn main_only(window: &WebviewWindow) -> Result<(), String> {
     if window.label() != "main" {
         return Err("Настройка доступна в главном окне.".into());
@@ -317,6 +325,8 @@ fn run_tray_action(app: &AppHandle, run: impl FnOnce() -> Result<(), String>) {
 
 fn main() {
     tauri::Builder::default()
+        .manage(updates::Updates::default())
+        .plugin(tauri_plugin_updater::Builder::new().pubkey(include_str!("../updater.pub").trim()).build())
         .plugin(tauri_plugin_single_instance::init(|app, args, _| {
             if !args.iter().any(|a| a == "--tray") {
                 show_main(app);
@@ -457,6 +467,10 @@ fn main() {
             }
         })
         .invoke_handler(tauri::generate_handler![
+            open_trainer,
+            updates::check_update,
+            updates::install_update,
+            updates::cancel_update,
             subscribe,
             page_input::turn_dashboard,
             page_input::press_page_key,

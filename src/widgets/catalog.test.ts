@@ -75,8 +75,8 @@ describe('каталог Ovelair', () => {
     resetAppearance(panel)
     expect(panel).toEqual({ panelStyle: 'lcd' })
   })
-  it('регистрирует 99 уникальных виджетов с валидными настройками', () => {
-    expect(catalog).toHaveLength(99)
+  it('регистрирует 147 уникальных виджетов с валидными настройками', () => {
+    expect(catalog).toHaveLength(147)
     expect(widgetByKey.size).toBe(catalog.length)
     for (const entry of catalog) {
       expect(validateWidgetOptions(entry.key, widgetDefaults(entry.key))).toBe(true)

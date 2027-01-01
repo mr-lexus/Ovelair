@@ -12,6 +12,7 @@ internal object Native {
     external fun destroy(view: Long)
     external fun configure(view: Long, profile: String, editing: Boolean, page: Int): Boolean
     external fun preview(view: Long, data: String)
+    external fun interpolate(view: Long, fraction: Float)
     external fun frame(view: Long, source: Long, width: Float, height: Float, dest: ByteBuffer, sequence: Long = 0): Int
     external fun regions(view: Long): String
 }

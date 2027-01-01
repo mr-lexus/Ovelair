@@ -22,7 +22,7 @@ class NativeHudTest {
 
     // Walk the exact buffer layout consumed by HudView, catching a truncated
     // label, an unbalanced layer or a changed primitive in either implementation.
-    private fun draw(view: Long, source: Long = 0): String {
+    private fun draw(view: Long, source: Long = 0, colors: MutableSet<Int>? = null): String {
         output.clear()
         val size = Native.frame(view, source, 960f, 480f, output)
         assertTrue(size in 1..output.capacity())
@@ -35,7 +35,8 @@ class NativeHudTest {
                 assertTrue(--layers >= 0)
                 continue
             }
-            output.int
+            val argb = output.int
+            colors?.add(argb and 0xffffff)
             val count = when (kind) {
                 1, 5, 6 -> 4
                 2, 4, 7 -> 5
@@ -56,10 +57,84 @@ class NativeHudTest {
         return labels.toString()
     }
 
+    @Test fun allDashboardsRespectAssistColorsAndClearMissingSignals() {
+        val gallery = DemoGallery(catalog)
+        val view = Native.create(FloatArray(32) { .55f })
+        val original = catalog.toString()
+        val frame = catalog.getJSONObject("demo").copyJson()
+        var panels = 0
+        try {
+            repeat(gallery.items.size) {
+                val entry = gallery.current
+                val key = gallery.key
+                val profile = gallery.preview(catalog.getJSONObject("profile"))
+                if (key.startsWith("dash-")) {
+                    panels++
+                    val item = profile.layout().getJSONArray("extras").getJSONObject(0)
+                    val opts = item.getJSONObject("options")
+                        .put("tcBorderColor","#a212f5").put("absBorderColor","#00abc1")
+                        .put("showBackground", false).put("showBorder",false)
+                    repeat(if (entry.has("cockpit")) 5 else 1) { page ->
+                        fun check(tc: Boolean?, abs: Boolean?, expected: Int?) {
+                            assertTrue(Native.configure(view, profile.toString(), false, page))
+                            Native.preview(view, frame.put("tcActive",tc).put("absActive",abs).toString())
+                            val colors = mutableSetOf<Int>()
+                            draw(view, colors = colors)
+                            assertEquals("$key page $page TC",expected == 0xa212f5, 0xa212f5 in colors)
+                            assertEquals("$key page $page ABS",expected == 0x00abc1, 0x00abc1 in colors)
+                        }
+                        check(false,false,null)
+                        check(true,false,0xa212f5)
+                        check(false,true,0x00abc1)
+                        check(true,true,0xa212f5)
+                        opts.put("tcBorder",false)
+                        check(true,true,0x00abc1)
+                        opts.put("absBorder",false)
+                        check(true,true,null)
+                        opts.put("tcBorder",true).put("absBorder",true)
+                        check(null,null,null)
+                    }
+                }
+                gallery.move(1)
+            }
+            assertEquals(38, panels)
+            assertEquals(0, gallery.index)
+            assertEquals(original, catalog.toString())
+        } finally { Native.destroy(view) }
+    }
+
+    @Test fun allNewWidgetsHaveDemoReadingsAndFuelMarginWorksInIsolation() {
+        val view = Native.create(FloatArray(32) { .55f })
+        val entries = catalog.getJSONArray("catalog").objects().filter { it.optBoolean("analysis") }
+        assertEquals(48, entries.size)
+        try {
+            val packet = catalog.getJSONObject("demo").copyJson()
+            Native.preview(view,packet.toString())
+            for (entry in entries) {
+                val profile = previewProfile(catalog,catalog.getJSONObject("profile"),entry)
+                assertTrue(Native.configure(view,profile.toString(),false,0))
+                val labels = draw(view)
+                assertFalse(entry.getString("key") + " " + labels,
+                    labels.contains("Нет данных") || labels.contains("Проверьте метку") ||
+                    labels.contains("Нужен эталонный") || labels.contains("Нужны данные"))
+            }
+            val fuel = entries.first { it.getString("key") == "fuel-margin" }
+            val p = previewProfile(catalog,catalog.getJSONObject("profile"),fuel)
+            assertTrue(Native.configure(view,p.toString(),false,0))
+            val sample = packet.getJSONObject("sample").put("fuelLiters",30)
+            sample.getJSONObject("race").put("fuelToFinish",27.8)
+            Native.preview(view,packet.toString())
+            assertTrue(draw(view).contains("+1.2"))
+            sample.getJSONObject("race").remove("fuelToFinish")
+            Native.preview(view,packet.toString())
+            assertTrue(draw(view).contains("—"))
+        } finally { Native.destroy(view) }
+    }
+
     @Test fun allWidgetsUseRealRustAndCanvasCommands() {
         val view = Native.create(FloatArray(32) { .55f })
         val entries = catalog.getJSONArray("catalog").objects() + catalog.getJSONArray("guides").objects()
-        assertEquals(99, entries.size)
+        assertEquals(147, entries.size)
         val base = catalog.getJSONObject("profile")
         try {
             for ((demo, locale) in listOf("demo" to "ru", "acDemo" to "en")) {

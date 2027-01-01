@@ -85,6 +85,18 @@ function commit(event: Event, field: keyof Box | 'scale') {
           @input="widget.options.shiftAt = ($event.target as HTMLInputElement).valueAsNumber" />
         <output>{{ widget.options.shiftAt ?? 96 }}%</output>
       </label>
+      <WheelThresholds :key="widget.id + '-tyres'" :options="widget.options" />
+      <WheelThresholds :key="widget.id + '-brakes'" :options="widget.options" brakes />
+    </template>
+    <WidgetOptions v-else-if="widgetByKey.has(widget.key)" :widget-key="widget.key" :options="widget.options"
+      :widget="widget" :theme="theme" />
+    <details v-else-if="custom">
+      <summary>{{ vt('Дополнительные настройки') }}</summary>
+      <label>{{ vt('Цвет') }} <input type="color" :value="widget.accent ?? (theme === 'gt90' ? '#e9ac5e' : '#b4f779')" @input="widget.accent = ($event.target as HTMLInputElement).value" /></label>
+      <WidgetOptions :widget-key="widget.key" :options="widget.options" />
+      <component v-if="custom" :is="custom" :widget="widget" />
+    </details>
+    <template v-if="instrument || widget.dashboard">
       <div @input="emit('preview', 'tcActive')">
         <label><input type="checkbox" v-model="widget.options.tcBorder" /> {{ vt('Подсветка рамки при TC') }}</label>
         <BorderPalette v-if="widget.options.tcBorder" :options="widget.options" name="tcBorderColor"
@@ -110,17 +122,7 @@ function commit(event: Event, field: keyof Box | 'scale') {
           <button type="button" :aria-pressed="previewSignal === 'absActive'" @click="emit('preview', 'absActive')">ABS</button>
         </div>
       </div>
-      <WheelThresholds :key="widget.id + '-tyres'" :options="widget.options" />
-      <WheelThresholds :key="widget.id + '-brakes'" :options="widget.options" brakes />
     </template>
-    <WidgetOptions v-else-if="widgetByKey.has(widget.key)" :widget-key="widget.key" :options="widget.options"
-      :widget="widget" :theme="theme" />
-    <details v-else-if="custom">
-      <summary>{{ vt('Дополнительные настройки') }}</summary>
-      <label>{{ vt('Цвет') }} <input type="color" :value="widget.accent ?? (theme === 'gt90' ? '#e9ac5e' : '#b4f779')" @input="widget.accent = ($event.target as HTMLInputElement).value" /></label>
-      <WidgetOptions :widget-key="widget.key" :options="widget.options" />
-      <component v-if="custom" :is="custom" :widget="widget" />
-    </details>
   </fieldset>
 </template>
 

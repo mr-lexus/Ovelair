@@ -234,7 +234,8 @@ pub fn start(app: &AppHandle, shared: Shared, sample: Samples) -> tauri::Result<
                     None => simulated.snapshot(now),
                 };
                 *out.lock().unwrap() = (mode, data);
-                next_publish = now + 8;
+                // Leave headroom for 120 Hz clients even with a late polling tick.
+                next_publish = now + 4;
             }
             deadline += Duration::from_millis(2);
             if deadline < Instant::now() {

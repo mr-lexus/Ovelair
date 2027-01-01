@@ -213,6 +213,7 @@ impl Feed {
         }
         self.previous = active;
         self.available_lights = values.map(|state| state.is_some());
+        self.race.lights(values);
         self.lights.observe(now, values);
     }
 

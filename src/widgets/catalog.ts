@@ -32,6 +32,7 @@ export const panelStyles = [
 export type PanelStyle = typeof panelStyles[number]['value']
 
 export type CatalogEntry = {
+  analysis?: boolean
   cockpit?: string
   appearance?: readonly string[]
   panelStyle?: PanelStyle

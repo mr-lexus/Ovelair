@@ -11,7 +11,7 @@ import type { HudTheme, Telemetry } from './model'
 import type { Units } from './widgets/telemetry-types'
 
 const props = defineProps<{ units: Units; disabled: boolean; addedKey: string; error: string; theme?: HudTheme; inline?: boolean; gallery?: boolean; layoutName?: string; mobile?: boolean }>()
-const emit = defineEmits<{ add: [key: string, page?: number]; customize: [key: string]; closed: [] }>()
+const emit = defineEmits<{ add: [key: string, page?: number]; customize: [key: string]; help: [key: string]; closed: [] }>()
 const query = ref('')
 const category = ref(props.gallery ? 'Панели' : '')
 const style = ref('')
@@ -118,6 +118,7 @@ function closed() {
     <template v-if="selected">
       <header class="dialog-header">
         <h2 id="widget-detail-title">{{ vt(selected.title) }}</h2>
+        <button type="button" class="text-btn" @click="emit('help', selected.key)">{{ vt('Справка') }}</button>
         <button type="button" class="icon-btn" :aria-label="vt('Закрыть пример')" @click="detail?.close()">×</button>
       </header>
       <WidgetPreview class="expanded-preview" :widget-key="selected.key" :page="page" :data="panelSamples[selected.key] ?? samples" :units="units" :theme="theme" :scale="2" />

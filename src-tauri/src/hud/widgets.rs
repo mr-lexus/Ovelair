@@ -1,3 +1,4 @@
+mod analysis;
 mod cockpit;
 mod instruments;
 mod plots;
@@ -28,6 +29,7 @@ fn header(key: &str, opts: &Value) -> f32 {
 }
 fn natural(key: &str, opts: &Value) -> (f32, f32) {
     let (w, h) = match key {
+        key if analysis::supports(key) => (296., 124.),
         key if race::supports(key) => race::size(key, opts),
         "tach-dial" | "speed-dial" => (176., 158.),
         "control-pad" => (196., 164.),
@@ -320,6 +322,9 @@ impl Content<'_> {
         }
     }
     fn visible(&self) -> bool {
+        if self.key == "grid-check" && !self.scene.editing && self.s()["race"]["analysis"]["demo"]!=true {
+            return self.option("armed")==true && self.num("speedKmh").is_some_and(|s|s<2.);
+        }
         if self.scene.editing || self.option("hideQuiet") != true || self.s().is_null() {
             return true;
         }
@@ -577,6 +582,7 @@ impl Content<'_> {
         let ink = self.ink;
         let reading = |p: &mut Painter, v: String, u: &str, c| self.reading(p, &v, self.tr(u), c);
         match key {
+            key if analysis::supports(key) => self.analysis_draw(p)?,
             key if race::supports(key) => self.race_draw(p)?,
             "tach-dial" | "speed-dial" => self.dial(p)?,
             "control-pad" => self.control_pad(p)?,
@@ -1203,6 +1209,18 @@ pub(super) fn draw(
     p.lcd = false;
     result
 }
+fn assist_border(w: &Widget, data: &Data) -> (Option<Color>, f32) {
+    let opts = &w.options;
+    let active = if opts["tcBorder"] == true && data.tc_active == Some(true) {
+        Some(color(&opts["tcBorderColor"], 0x45f49f))
+    } else if opts["absBorder"] == true && data.abs_active == Some(true) {
+        Some(color(&opts["absBorderColor"], WARN))
+    } else {
+        None
+    };
+    (active, opts["assistBorderWidth"].as_f64().unwrap_or(3.).clamp(1., 8.) as f32)
+}
+
 fn draw_field(
     p: &mut Painter,
     scene: &Scene,
@@ -1468,6 +1486,21 @@ fn draw_field(
                 Some(style),
                 [0.; 4],
             )?;
+        }
+        // Draw after the cells so the frame works on transparent and edge-to-edge panels too.
+        if let (Some(ink), thickness) = assist_border(w, data) {
+            // Keep the selected warning colours independent of the LCD palette.
+            let lcd = p.lcd;
+            p.lcd = false;
+            let [left, top, right, bottom] = insets;
+            p.opacity = 1.;
+            for i in 0..thickness.round() as u32 {
+                let t = i as f32;
+                p.transform(ox + (t - left) * scale, oy + (t - top) * scale, scale);
+                p.outline(width + left + right - 2. * t, height + top + bottom - 2. * t,
+                    (radius - t).max(0.), ink);
+            }
+            p.lcd = lcd;
         }
         p.transform(ox, oy, scale);
     } else {

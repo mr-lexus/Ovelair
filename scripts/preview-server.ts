@@ -18,7 +18,7 @@ export function previewServer(): Plugin {
     configureServer(server) {
       let worker: ChildProcessWithoutNullStreams | undefined
       function start() {
-        const process = spawn('cargo', ['run', '--quiet', '--manifest-path', 'src-tauri/Cargo.toml', '--example', 'hud-preview'], {
+        const process = spawn('cargo', ['run', ...(globalThis.process.env.OVE_PREVIEW_RELEASE ? ['--release'] : []), '--quiet', '--manifest-path', 'src-tauri/Cargo.toml', '--example', 'hud-preview'], {
           stdio: 'pipe', windowsHide: true,
         })
         worker = process

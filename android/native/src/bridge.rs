@@ -21,6 +21,7 @@ use std::{
 struct View {
     display: Display,
     preview: Stream,
+    blend: Vec<(String, f64, f64)>,
 }
 
 static NEXT: AtomicI64 = AtomicI64::new(1);
@@ -124,6 +125,7 @@ pub extern "system" fn Java_dev_accoverlay_mobile_Native_create(
             View {
                 display: Display::new(widths),
                 preview: Stream::default(),
+                blend: Vec::new(),
             },
         )
     });
@@ -171,7 +173,29 @@ pub extern "system" fn Java_dev_accoverlay_mobile_Native_preview(
     };
     VIEWS.with_borrow_mut(|views| {
         if let Some(view) = views.get_mut(&id) {
+            let packet: Value = packet;
+            view.blend.clear();
+            if let Some(fields) = packet["blend"].as_object() {
+                for (key, end) in fields {
+                    if let Some((a, b)) = packet["sample"][key].as_f64().zip(end.as_f64()) {
+                        view.blend.push((key.clone(), a, b));
+                    }
+                }
+            }
             view.preview.update(packet);
+        }
+    });
+}
+
+#[unsafe(no_mangle)]
+pub extern "system" fn Java_dev_accoverlay_mobile_Native_interpolate(
+    _: JNIEnv, _: JObject, id: jlong, fraction: f32,
+) {
+    VIEWS.with_borrow_mut(|views| {
+        if let Some(view) = views.get_mut(&id) {
+            for (key, start, end) in &view.blend {
+                view.preview.data.sample[key] = Value::from(start + (end-start)*fraction.clamp(0.,1.) as f64);
+            }
         }
     });
 }

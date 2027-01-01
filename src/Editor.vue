@@ -74,7 +74,7 @@ const widget = computed(() =>
   widgets.value.find((w) => w.id === selected.value),
 )
 const previewSignal = ref<Signal>('tcActive')
-const demo = computed(() => widget.value?.type === 'extra' && isCockpit(widget.value.key)
+const demo = computed(() => widget.value?.type === 'extra' && (isCockpit(widget.value.key) || widget.value.dashboard)
   ? cockpitSample(widget.value.options, previewSignal.value) : previewData())
 const name = ref(''),
   opposite = ref(false),

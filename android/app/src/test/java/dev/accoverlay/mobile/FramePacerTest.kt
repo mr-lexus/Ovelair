@@ -6,15 +6,23 @@ import org.junit.Test
 class FramePacerTest {
     @Test fun followsDisplayWithoutExceedingLimit() {
         for (rate in listOf(60, 90, 120, 144)) {
-            for (limit in listOf(30, 60)) {
+            for (limit in listOf(30, 60, 75, 90, 120, 144)) {
                 val pacer = FramePacer()
                 val frames = (0L until 10L * rate).count { tick ->
                     val jitter = if (tick % 2 == 0L) 80_000L else -80_000L
                     pacer.due(1_000_000_000L + tick * 1_000_000_000L / rate + jitter, limit, tick + 1)
                 }
-                assertEquals("$rate Hz display at $limit FPS", limit * 10, frames)
+                assertEquals("$rate Hz display at $limit FPS", minOf(rate, limit) * 10, frames)
             }
         }
+    }
+
+    @Test fun customRatesAndDisplayChanges() {
+        for (invalid in listOf("", "0", "-1", "481", "1.5", "99999999999")) assertNull(customRate(invalid))
+        assertEquals(90, customRate("90"))
+        assertEquals(120, requestedRate(0, 119.9f))
+        assertEquals(75, requestedRate(75, 144f))
+        assertEquals(60, requestedRate(120, 59.94f))
     }
 
     @Test fun neverRedrawsOldSamplesOrCatchesUpAfterStall() {

@@ -11,7 +11,7 @@
   "free": "Free",
   "release": "Release notes",
   "preview": "Ovelair editor with an Apex GT dashboard, radar, track map and fuel plan",
-  "mobile": "Choose from {count} widgets and dashboards. Start with Instruments for RPM, speed and gear. Put Timing on a second screen for the leaderboard and lap history. Edit each layout on the device or PC. Android draws the HUD locally from telemetry sent by the Windows app.",
+  "mobile": "Use a phone or tablet as a separate dashboard. Keep the radar on your monitor and place your gear, lap time or tyre temperatures just behind the wheel. The Android catalog includes {count} instruments and dashboards.",
   "connect": "Install the APK and turn on Mobile devices on your PC. On the same Wi-Fi network, scan the QR code in Ovelair Mobile. Check that the codes match before you approve the connection. USB tethering and Bluetooth Classic also work.",
   "mobileGuide": "Connection and layout guide (Russian)",
   "mobilePreview": "Full-screen race dashboard in Ovelair Mobile for Android",
@@ -36,18 +36,98 @@
   "pluginText": "In Settings → Game setup, review the detected games and click Set up. For the original Assetto Corsa, enable Ovelair in Options → General → UI Modules and start a new session. For Competizione, restart the game after changing the Broadcasting settings.",
   "pluginLink": "View the Assetto Corsa module on GitHub",
   "steps": [
-    ["Install Ovelair", "Close any previous version from the tray. Check the unsigned Windows x64 installer against the published SHA-256 checksum, then run it. The editor requires Microsoft Edge WebView2 Runtime."],
-    ["Build a layout", "Pick a template in Dashboards. Add a radar and a delta timer, then save your layout. Try it in demo mode before driving."],
-    ["Head out on track", "Run one game at a time in windowed or borderless mode. Enter a session. Use Ctrl+Shift+F10 to edit over the game and Ctrl+Shift+F9 to toggle the HUD."]
+    [
+      "Install Ovelair",
+      "Close any previous version from the tray. The Windows x64 installer has no Authenticode signature. Check its SHA-256 checksum before running it. The editor requires Microsoft Edge WebView2 Runtime."
+    ],
+    [
+      "Build a layout",
+      "Pick a template in Dashboards. Add a radar and a delta timer, then save your layout. Try it in demo mode before driving."
+    ],
+    [
+      "Head out on track",
+      "Run one game at a time in windowed or borderless mode. Enter a session. Use Ctrl+Shift+F10 to edit over the game and Ctrl+Shift+F9 to toggle the HUD."
+    ]
   ],
   "faq": [
-    ["How do I switch pages from my wheel?", "Nine dashboards each have five pages. Use PageUp and PageDown or assign wheel buttons in Settings. Target a single dashboard, a screen or a group of devices. You can also swipe on Android."],
-    ["Can I use several phones?", "Yes. Give each screen its own layout or link multiple screens to a shared template. Local changes such as moving the weather widget stay in place when you update other settings in the template."],
-    ["Can I upgrade from a test APK?", "The public APK uses a different signing key. Uninstalling the test app deletes local drafts. First, save your layouts to the PC and check them there. Keep the existing display on the PC. Remove the test app from your phone, install the public APK and pair with the same PC. Select your previous display under “Use display” on the PC. Verify both codes before clicking “Codes match”."],
-    ["Does Ovelair run on Linux?", "There is no native Linux build. Live telemetry requires Ovelair on Windows x64. You can try the Android demos without a PC."],
-    ["What do the steering warning lights mean?", "They light up when steering force drops in a loaded turn, the front tyres slip more than the rears and the car responds poorly to steering. This experimental estimate uses the game’s force feedback signal. Start at the default 25% threshold and compare it with what you feel as you unwind the wheel."],
-    ["Why is the HUD hidden?", "Check that the session is active and the game is in focus. Use one monitor in windowed or borderless mode. Close the editor and press Ctrl+Shift+F9 if the HUD is hidden."],
-    ["When will I see the track map?", "Complete a valid lap after connecting, without entering the pits. In the original AC, fuel estimates also require a full lap with fuel consumption enabled."],
-    ["How do I calibrate the guides?", "Stop on a straight. Set your usual camera position and field of view. Open the in-game editor, choose Calibration and align the guides with the edges of your car."]
-  ]
+    [
+      "How do I get updates?",
+      "Install the first update-capable version manually. Exit Ovelair from the Windows tray first. On Android, install the APK over the public 0.2.0 release. For future releases, open Settings → Updates and select Update when a new version appears. Both apps check the Beta channel by default. You can change channels at any time. Android will ask for confirmation."
+    ],
+    [
+      "How do I switch pages from my wheel?",
+      "Nine dashboards each have five pages. Use PageUp and PageDown or assign wheel buttons in Settings. Target a single dashboard, a screen or a group of devices. You can also swipe on Android."
+    ],
+    [
+      "Can I use several phones?",
+      "Yes. Give each screen its own layout or link multiple screens to a shared template. Local changes such as moving the weather widget stay in place when you update other settings in the template."
+    ],
+    [
+      "How do I switch from an older local APK with a different signature?",
+      "The public APK uses a different signing key. Uninstalling the test app deletes local drafts. First, save your layouts to the PC and check them there. Keep the existing display on the PC. Remove the test app from your phone, install the public APK and pair with the same PC. Select your previous display under “Use display” on the PC. Verify both codes before clicking “Codes match”."
+    ],
+    [
+      "Does Ovelair run on Linux?",
+      "There is no native Linux build. Live telemetry requires Ovelair on Windows x64. You can try the Android demos without a PC."
+    ],
+    [
+      "What do the steering warning lights mean?",
+      "They light up when steering force drops in a loaded turn, the front tyres slip more than the rears and the car responds poorly to steering. This experimental estimate uses the game’s force feedback signal. Start at the default 25% threshold and compare it with what you feel as you unwind the wheel."
+    ],
+    [
+      "Why is the HUD hidden?",
+      "Check that the session is active and the game is in focus. Use one monitor in windowed or borderless mode. Close the editor and press Ctrl+Shift+F9 if the HUD is hidden."
+    ],
+    [
+      "When will I see the track map?",
+      "Complete a valid lap after connecting, without entering the pits. In the original AC, fuel estimates also require a full lap with fuel consumption enabled."
+    ],
+    [
+      "How do I calibrate the guides?",
+      "Stop on a straight. Set your usual camera position and field of view. Open the in-game editor, choose Calibration and align the guides with the edges of your car."
+    ]
+  ],
+  "mobileTitle": "A second screen for race day",
+  "mobileDemo": "Try the demo",
+  "mobileHint": "Swipe or use the arrows. Tap the screen to play or pause a preview.",
+  "mobileSteps": [
+    [
+      "Try it before installing",
+      "Start a demo here in your browser. Inside the app choose Demo AC or Demo ACC without a PC, game or network."
+    ],
+    [
+      "Pair your phone",
+      "Install the APK on Android 8+. On the same Wi-Fi network, enable the server under Mobile devices on Windows. Scan the QR code in the app and match both codes."
+    ],
+    [
+      "Build your screen",
+      "Use a preset or edit a layout on the phone or PC. Swipe or press a wheel button to turn pages. Hold the screen to exit."
+    ]
+  ],
+  "mobileQuestions": [
+    [
+      "What do I need for live readings?",
+      "Run Ovelair for Windows x64 and AC or ACC. Connect a phone with Android 8 or later. Demo readings are simulated. The phone renders the instruments locally."
+    ],
+    [
+      "Can I connect without a router?",
+      "USB tethering and Bluetooth Classic work too. Use Wi-Fi or USB for fast instruments. Bluetooth sends up to 25 packets per second."
+    ],
+    [
+      "How do I enable 120 FPS?",
+      "Choose 120 in Settings → FPS. Auto, 30, 60, 75 and a custom limit from 1 to 480 are also available. Actual FPS depends on your display, game and link."
+    ],
+    [
+      "How do I see ABS and TC interventions?",
+      "Enable both borders in the dashboard settings, then choose colours and width. TC takes priority if both are active. In AC the indicators require local UDP."
+    ],
+    [
+      "Why does Android ask for confirmation?",
+      "Only allow installation from a trusted source. Check the SHA-256 value in the release. If the signature differs, save your layouts on the PC and keep your installed app until you verify the source."
+    ]
+  ],
+  "mobilePrev": "Previous instrument",
+  "mobileNext": "Next instrument",
+  "previewVersion": "Preview",
+  "previewLabel": "Preview of the next release. Download links point to the current public version."
 }

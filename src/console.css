@@ -127,7 +127,7 @@
 .shell .profile select { justify-self: start; }
 .shell .profile .mini-label { font-family: 'Segoe UI', sans-serif; letter-spacing: 0; text-transform: none; color: var(--muted); }
 .settings-tabs, .inspector-tabs { display: flex; gap: 4px; }
-.settings-tabs { margin-bottom: 12px; }
+.settings-tabs { margin-bottom: 12px; flex-wrap: wrap; }
 .settings-tabs button[aria-pressed=true], .editor button[aria-pressed=true] { border-color: var(--lime); color: var(--lime); }
 .shell .catalog-grid, .editor .catalog-grid { gap: 10px; }
 .editor .catalog-grid { grid-template-columns: repeat(auto-fill, minmax(min(164px, 100%), 1fr)); }

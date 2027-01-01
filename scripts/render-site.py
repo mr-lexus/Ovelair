@@ -12,13 +12,15 @@ mobile = json.loads((root / 'android/app/src/main/assets/mobile.json').read_text
 mobile_widgets = {item['key'] for item in mobile['catalog']}
 repository = 'https://github.com/mr-lexus/Ovelair'
 pages = 'https://mr-lexus.github.io/Ovelair/'
-version = json.loads((root / 'package.json').read_text(encoding='utf-8'))['version']
+candidate = json.loads((root / 'package.json').read_text(encoding='utf-8'))['version']
+published = json.loads((root / 'scripts/published.json').read_text(encoding='utf-8'))
+version = published['version']
 release = f'{repository}/releases/tag/v{version}'
 assets = f'{repository}/releases/download/v{version}'
-download = f'{assets}/Ovelair_{version.split("-")[0]}_x64-setup.exe'
+download = f"{assets}/{published['windows']}"
 gradle = (root / 'android/app/build.gradle.kts').read_text(encoding='utf-8')
 mobile_version = re.search(r'^\s*versionName\s*=\s*"([^"]+)"', gradle, re.MULTILINE).group(1)
-apk = f'{assets}/Ovelair-Mobile-{mobile_version}.apk'
+apk = f"{assets}/Ovelair-Mobile-{published['mobile']}.apk"
 showcase = ('dash-apex', 'dash-orbit', 'dash-strada')
 first_widgets = ('dash-vector', 'leaderboard', 'radar', 'dash-strategy', 'weather-pro', 'lap-history',
                  'dash-duel-pro', 'dash-qualifying-pro', 'dash-conditions', 'dash-race-pro',
@@ -64,6 +66,10 @@ def render(lang):
         </button>'''
 
     by_key = {entry['key']: entry for entry in entries}
+    phone_steps = ''.join(f'<li><h3>{escape(h)}</h3><p>{escape(body)}</p></li>' for h, body in t['mobileSteps'])
+    phone_faq = ''.join(f'<details><summary>{escape(q)}</summary><p>{escape(a)}</p></details>' for q, a in t['mobileQuestions'])
+    preview_note = f"        <p class='release-note'>{t['previewLabel']}</p>\n" if candidate != version else ''
+    mobile_preview = '' if mobile_version == published['mobile'] else t['previewVersion'] + ' '
     hero_buttons = ''.join(
         f'<button type="button" aria-pressed="{str(i == 0).lower()}" data-panel="{media(lang + "-" + key)}" '
         f'data-ac="{media(lang + "-ac-" + key)}">'
@@ -125,7 +131,7 @@ def render(lang):
           <a class="download windows" href="{download}" aria-label="{t['download']} Windows x64"><svg width="20" height="20" aria-hidden="true" viewBox="0 0 20 20" fill="currentColor"><path d="M1 1h8.4v8.4H1zm9.6 0H19v8.4h-8.4zM1 10.6h8.4V19H1zm9.6 0H19V19h-8.4z"/></svg><span><small>{t['download']}</small>Windows x64</span></a>
           <a class="download android" href="{apk}" aria-label="{t['download']} Android APK"><svg width="20" height="22" aria-hidden="true" viewBox="0 0 20 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="3" y="1" width="14" height="22" rx="3"/><path d="M8 19h4"/></svg><span><small>{t['download']}</small>Android APK</span></a>
         </div>
-        <div class="release">{t['free']} · <a href="{release}" title="{t['release']}">v{version} ↗</a> · <a href="{assets}/SHA256SUMS.txt">SHA-256</a></div>
+{preview_note}        <div class="release">{t['free']} · <a href="{release}" title="{t['release']}">v{version} ↗</a> · <a href="{assets}/SHA256SUMS.txt">SHA-256</a></div>
       </div>
       <div class="showcase">
         <div class="demo-label"><span>{t['demo']}</span>
@@ -165,15 +171,31 @@ def render(lang):
       </div>
       <aside><h3>{t['plugin']}</h3><p>{t['pluginText']}</p>
         <a href="{repository}/tree/main/assetto-corsa/apps/python/Ovelair">{t['pluginLink']} ↗</a></aside>
-      <section id="android" class="setup">
-        <div>
-          <p class="kicker">Android 8+ · v{mobile_version}</p>
-          <h2>Ovelair Mobile</h2>
-          <p>{t['mobile'].format(count=len(mobile_widgets))}</p>
-          <p>{t['connect']}</p>
-          <a href="{repository}/blob/main/docs/android.md">{t['mobileGuide']} ↗</a>
+      <section id="android" class="phone-section">
+        <p class="kicker">Ovelair Mobile &nbsp; / &nbsp; Android 8+ &nbsp; / &nbsp; <span>{mobile_preview}v{mobile_version}</span></p>
+        <h2>{t['mobileTitle']}</h2>
+        <div class="phone-grid">
+          <div class="phone-intro">
+            <p>{t['mobile'].format(count=len(mobile_widgets))}</p>
+            <div class="phone-links"><a href="{apk}">{t['download']} APK · {published['mobile']} ↓</a>
+              <a href="{repository}/blob/main/docs/android.md">{t['mobileGuide']} ↗</a></div>
+          </div>
+          <div class="phone-demo">
+            <button type="button" class="phone-screen" aria-label="{t['mobileDemo']}" aria-pressed="false">
+              <img src="{prefix}media/{lang}-mobile.png" width="1280" height="720" alt="{t['mobilePreview']}" loading="lazy">
+              <video muted loop playsinline preload="none" aria-hidden="true"></video>
+              <strong>▶ &nbsp; {t['mobileDemo']}</strong>
+            </button>
+            <div class="phone-switch">
+              <button type="button" data-step="-1" aria-label="{t['mobilePrev']}">‹</button>
+              <span aria-live="polite">Ovelair Mobile · {len(mobile_widgets)}</span>
+              <button type="button" data-step="1" aria-label="{t['mobileNext']}">›</button>
+            </div>
+            <p>{t['mobileHint']}</p>
+          </div>
         </div>
-        <a href="{prefix}media/{lang}-mobile.png"><img src="{prefix}media/{lang}-mobile.png" width="1280" height="720" alt="{t['mobilePreview']}" loading="lazy"></a>
+        <ol class="phone-steps">{phone_steps}</ol>
+        <div class="phone-answers">{phone_faq}</div>
       </section>
       <div class="faq"><div><h2>{t['faqTitle']}</h2><a href="{repository}#readme">{t['guide']} ↗</a></div><div>{faq}</div></div>
     </div></section>

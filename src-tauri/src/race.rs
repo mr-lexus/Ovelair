@@ -14,6 +14,9 @@ use std::sync::{
     atomic::{AtomicU64, Ordering},
 };
 
+#[path = "observations.rs"]
+mod observations;
+
 static SOURCES: Mutex<[(u64, &str); 2]> = Mutex::new([(0, "waiting"); 2]);
 
 pub fn leaderboard_status(simulator: Simulator) -> &'static str {
@@ -31,6 +34,7 @@ pub struct Subscription {
     pub standings: bool,
     pub history: bool,
     pub weather: bool,
+    pub sections: std::collections::BTreeSet<&'static str>,
 }
 
 impl Subscription {
@@ -39,6 +43,54 @@ impl Subscription {
             "leaderboard" | "relative" | "battle" => self.standings = true,
             "lap-history" | "race-pace" | "fuel-per-lap" => self.history = true,
             "weather-pro" => self.weather = true,
+            "side-lights" => { }
+            "closing-speed" => { self.sections.extend(["closing"]); }
+            "battle-pack" => { self.standings = true; }
+            "pace-spread" => { self.standings = true; }
+            "gap-chart" => { self.standings = true; self.sections.extend(["rivals"]); }
+            "catch-time" => { self.standings = true; self.history = true; self.sections.extend(["rivals"]); }
+            "clear-track" => { self.standings = true; }
+            "position-chart" => { self.standings = true; self.sections.extend(["rivals"]); }
+            "qualifying-exit" => { }
+            "target-position" => { self.standings = true; }
+            "race-feed" => { self.sections.extend(["feed"]); }
+            "laps-led" => { self.standings = true; self.sections.extend(["rivals"]); }
+            "pace-plan" => { self.history = true; }
+            "clean-run" => { self.history = true; }
+            "extra-lap" => { self.standings = true; self.sections.extend(["leader"]); }
+            "stint-compare" => { self.sections.extend(["runs"]); }
+            "fuel-margin" => { }
+            "fuel-target" => { }
+            "fuel-window" => { }
+            "stint-limit" => { self.sections.extend(["runs"]); }
+            "pit-visits" => { self.standings = true; self.sections.extend(["rivals"]); }
+            "pit-rejoin" => { self.standings = true; }
+            "pit-entry" => { }
+            "pit-minimum" => { self.sections.extend(["lane"]); }
+            "pressure-target" => { }
+            "tyre-warmup" => { self.sections.extend(["tyres"]); }
+            "pressure-drop" => { self.sections.extend(["tyres"]); }
+            "set-log" => { self.sections.extend(["runs"]); }
+            "brake-heat" => { self.sections.extend(["heat"]); }
+            "slip-zones" => { self.sections.extend(["slip"]); }
+            "travel-zones" => { self.sections.extend(["travel"]); }
+            "setup-log" => { self.sections.extend(["setup"]); }
+            "delta-trace" => { self.sections.extend(["delta"]); }
+            "assist-trace" => { self.sections.extend(["assist"]); }
+            "brake-point" => { self.sections.extend(["zones","reference"]); }
+            "brake-release" => { self.sections.extend(["release"]); }
+            "throttle-exit" => { self.sections.extend(["zones","reference"]); }
+            "pedal-transition" => { self.sections.extend(["pedals","transitions"]); }
+            "shift-log" => { self.sections.extend(["shifts","rpms"]); }
+            "steering-corrections" => { self.sections.extend(["zones"]); }
+            "corner-notes" => { }
+            "time-loss" => { self.sections.extend(["zones","reference"]); }
+            "racing-line" => { self.sections.extend(["line","refLine"]); }
+            "corner-speed" => { self.sections.extend(["zones","reference"]); }
+            "speed-trap" => { self.sections.extend(["speeds","top","current"]); }
+            "grid-check" => { }
+            "pace-fuel" => { self.history = true; }
+            "weather-change" => { self.sections.extend(["ambient","climate"]); }
             "track-info" | "session-info" | "race-strategy" | "position-change" | "stint-time"
             | "pit-time" | "lap-comparison" | "consistency" | "best-sectors" => {}
             _ => return,
@@ -282,6 +334,7 @@ struct Weather {
 struct Data {
     #[serde(flatten)]
     stats: Stats,
+    analysis: Value,
     standings: Vec<Driver>,
     history: Vec<Lap>,
     weather: Vec<Weather>,
@@ -302,6 +355,11 @@ impl Packet {
     }
     pub(super) fn selected(&self, sub: &Subscription) -> Value {
         let mut data = json!(self.0.stats);
+        if !sub.sections.is_empty() {
+            data["analysis"] = Value::Object(sub.sections.iter().map(|&name| {
+                (name.into(),self.0.analysis[name].clone())
+            }).collect());
+        }
         if sub.standings {
             data["standings"] = json!(self.0.standings);
         }
@@ -398,10 +456,16 @@ pub(in crate::telemetry) struct State {
     history: VecDeque<Lap>,
     weather: VecDeque<(u64, Weather)>,
     archived_bests: Sectors,
+    analysis: observations::Observations,
 }
 
 impl State {
+    pub(in crate::telemetry) fn lights(&mut self, values:[Option<bool>;2]){
+        self.analysis.lights(values);
+    }
+
     pub(in crate::telemetry) fn pause(&mut self) {
+        self.analysis.pause();
         self.last = None;
         self.next = 0;
         self.current.fuel = None;
@@ -475,6 +539,7 @@ impl State {
                 self.weather.pop_front();
             }
         }
+        self.analysis.observe(data,self.clock,pit,&self.history);
         if now < self.next && data.race.is_some() {
             return;
         }
@@ -595,6 +660,7 @@ impl State {
             strategy(&mut stats, data, page, info.original);
         }
         data.race = Some(Packet(Arc::new(Data {
+            analysis: self.analysis.snapshot(data,&stats, &board.rows,self.clock),
             stats,
             standings: board.rows,
             history: self.history.iter().cloned().collect(),
@@ -673,6 +739,7 @@ impl Packet {
                 session_best_ms: Some(89_800),
                 ..Stats::default()
             },
+            analysis: Value::Null,
             standings: (0..60)
                 .map(|id| Driver {
                     id,

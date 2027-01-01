@@ -46,15 +46,52 @@ const weather = [31, 31.7, 32, 32.8, 32.5, 33.2, 33.7, 33, 33.4, 34.2, 34].map((
   ageSec: 300 - i * 30, roadTempC, airTempC: [25, 25.1, 25.3, 25.6, 25.7, 25.5, 25.6, 25.7, 25.9, 26, 26][i],
 }))
 
+function analysisPreview(time: number) {
+  const values = <T>(n: number, fn: (i: number) => T) => Array.from({ length: n }, (_, i) => fn(i))
+  const wave = time / 1000
+  const zones = (ref: number) => values(20, i => ({
+    entry: 218 - ref, min: 112 + i + ref, gear: 3, exit: 182 + i + ref,
+    duration: 5010 + 26 * i - ref * (14 + (i * 19) % 79), corrections: i % 4,
+    brake: i / 20 + .012 + .0013 * (i % 3 - ref), lifts: i % 2, full: 730 + i * 41 - ref * 45,
+  }))
+  const line = (offset: number) => values(400, i => [i, i * 6, Math.sin(i / 7) * 55 + offset * Math.cos(i / 4)])
+  const laps = (shift: number) => values(100, i => Math.round(169 + Math.cos(i * .21) * 56 + shift))
+  const rivals = Object.fromEntries(drivers.map(([, number, gap, last], i) => [i + 1, {
+    number, led: [4, 2][i] ?? 0, longest: [3, 2][i] ?? 0, stint: 3,
+    visits: i % 2 ? [[3, 27380 + 120 * i]] : [], pace: [last + 43, last - 45, last],
+    trace: history.map(({ lap, position }) => [lap, i === 4 ? position : i + 1 + (i + lap) % 2,
+      i === 4 ? 0 : gap - 4541 + Math.round(427 * Math.sin(lap + i)), lap === 3]),
+  }]))
+  return {
+    demo: true, closing: [[4, 2.4 + Math.sin(wave)], [3, -1.3 + Math.cos(wave)]], rivals,
+    feed: [[4, 'P1', '#91'], [5, 'BEST', '105.711'], [6, 'P', '5']], leader: .42,
+    runs: [1, 2].map(id => ({ id: '#' + id, laps: 3, measured: 3, best: 107284, total: 321900 + id * 460,
+      litres: 8.53 + id / 10, pressure: [26.2, 26.9], temperature: [81, 92] })),
+    lane: 10000 + time % 50000, tyres: values(4, i => values(4, j => [26.3 + j * .12 + i * .12, 81 + i + j])),
+    heat: values(4, i => [values(131, j => j === 80 ? (i + 1) * 1420 : 0), values(131, () => 4800 + i * 300)]),
+    slip: values(4, i => [[7 + i, i % 2, 26, 480 + 160 * i]]),
+    travel: values(4, i => [14, 70 + i, values(20, j => i === j ? 70 + j : 44)]),
+    setup: [[3, 312000, 'TC', '5', '4'], [5, 481000, 'ABS', '4', '3']],
+    delta: values(50, i => Math.round(220 * Math.sin(i / 6 + wave) + i * 3)),
+    assist: [[[540, 920], [1750, 2130], [3870, 4290]], [[1310, 1620], [3120, 3440]]],
+    zones: zones(0), reference: zones(1), line: line(0), refLine: line(4),
+    release: values(18, i => [i * 36, Math.round(95 * Math.cos(i / 11) ** 2), 3 * i]),
+    pedals: [1290, 450, 48000], transitions: [[1, 3, 1290], [2, 7, 450]],
+    shifts: [[3, 7570, 5310], [4, 7820, 5700], [5, 7910, 6140]], rpms: [[7800, 1420]],
+    current: laps(1), speeds: history.slice(-4).map(h => [h.lap, laps(h.lap)]), top: laps(6),
+    ambient: [24, 31], climate: [[3, '98%'], [6, '100%']],
+  }
+}
+
 function demoRace(time: number, run: number, fuelLiters: number, gapAheadMs: number): RaceData {
   const fuelToFinish = (11 - run) * 2.84
   return {
     trackName: 'Valle Marina', trackLengthM: 5264, sessionType: 'race', totalLaps: 17,
-    remainingLaps: 11, estimatedLaps: null, sessionBestMs: 105_711, positionChange: 3,
+    remainingLaps: 11, estimatedLaps: 11 - run, sessionBestMs: 105_711, positionChange: 3,
     stintMs: 358_000 + Math.round(time % 112_000), pitMs: 28_317,
     tankCapacityLiters: 112, fuelToFinish, fuelToAdd: fuelToFinish - fuelLiters,
     averageLapMs: 107_427, consistencyMs: 599, bestSectorsMs: [36_349, 32_641, 37_591],
-    history, weather,
+    history, weather, analysis: analysisPreview(time),
     standings: drivers.map(([name, number, gap, lastLapMs, bestLapMs], i) => {
       const gapMs = i === 3 ? 4541 - gapAheadMs : gap
       const relativeMs = 4541 - gapMs + (i === 7 ? 107_000 : 0)

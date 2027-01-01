@@ -1,6 +1,9 @@
 import { expect, test, devices } from '@playwright/test'
+import { readFileSync } from 'node:fs'
 
-const downloads = 'https://github.com/mr-lexus/Ovelair/releases/download/v0.6.0-beta.1/'
+const published = JSON.parse(readFileSync('scripts/published.json', 'utf8'))
+
+const downloads = 'https://github.com/mr-lexus/Ovelair/releases/download/v' + published.version + '/'
 
 for (const [language, path] of [['en', '/docs/'], ['ru', '/docs/ru/']] as const) {
   test('public site catalog and preview playback in ' + language, async ({ page }) => {
@@ -10,13 +13,14 @@ for (const [language, path] of [['en', '/docs/'], ['ru', '/docs/ru/']] as const)
     expect(response?.status()).toBe(200)
     await expect(page.locator('html')).toHaveAttribute('lang', language)
     const cards = page.locator('.widget')
-    await expect(cards).toHaveCount(99)
+    await expect(cards).toHaveCount(147)
     await expect(cards.locator('.pages').filter({ hasText: 'Windows' })).toHaveCount(3)
-    await expect(page.locator('.download.windows')).toHaveAttribute('href', downloads + 'Ovelair_0.6.0_x64-setup.exe')
-    await expect(page.locator('.download.android')).toHaveAttribute('href', downloads + 'Ovelair-Mobile-0.2.0.apk')
+    await expect(page.locator('.download.windows')).toHaveAttribute('href', downloads + published.windows)
+    await expect(page.locator('.download.android')).toHaveAttribute('href', downloads + 'Ovelair-Mobile-' + published.mobile + '.apk')
     await expect(page.locator('.release a').last()).toHaveAttribute('href', downloads + 'SHA256SUMS.txt')
+    await expect(page.locator('#android .phone-links a').first()).toHaveAttribute('href', downloads + 'Ovelair-Mobile-' + published.mobile + '.apk')
     await expect(page.locator('#android')).toContainText('Android 8+')
-    await expect(page.locator('#android')).toContainText('96')
+    await expect(page.locator('#android')).toContainText('144')
     await expect(page.locator('summary').filter({ hasText: 'Linux' })).toBeVisible()
     await expect(page.locator('video[src]')).toHaveCount(0)
     const category = page.locator('.categories')
@@ -26,7 +30,7 @@ for (const [language, path] of [['en', '/docs/'], ['ru', '/docs/ru/']] as const)
     await expect(page.locator('[data-key="dash-gt-pro"]')).toBeVisible()
     await expect(page.locator('[data-key="dash-strategy"]')).toBeVisible()
     await category.locator('[data-filter="Гонка"]').click()
-    await expect(cards.filter({ visible: true })).toHaveCount(16)
+    await expect(cards.filter({ visible: true })).toHaveCount(24)
     await expect(page.locator('[data-key="leaderboard"]')).toBeVisible()
     await page.getByRole('searchbox').fill(language === 'en' ? 'cars plotted' : 'машины в координатах')
     await expect(cards.filter({ visible: true })).toHaveCount(1)
@@ -44,7 +48,7 @@ for (const [language, path] of [['en', '/docs/'], ['ru', '/docs/ru/']] as const)
     await page.getByRole('searchbox').fill('invalid search')
     await expect(page.locator('#empty-results')).toBeVisible()
     await page.locator('#reset-filters').click()
-    await expect(cards.filter({ visible: true })).toHaveCount(99)
+    await expect(cards.filter({ visible: true })).toHaveCount(147)
     await page.locator('header .lang').click()
     await expect(page.locator('html')).toHaveAttribute('lang', language === 'en' ? 'ru' : 'en')
     expect(errors).toEqual([])
@@ -107,7 +111,7 @@ test('демо повторяется до ухода курсора даже п
 test('каталог запускает одно демо по наведению и показывает варианты AC', async ({ page }) => {
   await page.goto('/docs/ru/index.html')
   const cards = page.locator('.widget')
-  await expect(cards).toHaveCount(99)
+  await expect(cards).toHaveCount(147)
   const first = cards.first()
   await first.locator('h3').hover()
   await expect(first.locator('.player')).toHaveClass(/is-playing/)

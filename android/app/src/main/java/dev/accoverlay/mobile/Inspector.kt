@@ -81,6 +81,24 @@ internal class Inspector(private val ui: Ui, private val draft: LayoutDraft, pri
         val radar = key == "radar"
         val features = entry.optJSONArray("appearance") ?: JSONArray()
         val keys = List(features.length()) { features.getString(it) }
+        if (key in listOf("pit-entry", "corner-notes", "speed-trap")) {
+            fun field(name: String, label: String, length: Int) {
+                val control = button(label + " · " + options.optString(name, "—")) {}
+                control.setOnClickListener {
+                    prompt(label, options.optString(name), length) {
+                        update(options, name, it)
+                        control.text = "$label · $it"
+                        true
+                    }
+                }
+                content.add(control)
+            }
+            field("circuit", tr("Трасса и конфигурация", "Track and layout"), 128)
+            if (key == "corner-notes") {
+                field("corner", tr("Поворот", "Corner"), 20)
+                field("note", tr("Заметка", "Note"), 42)
+            }
+        }
         val panel = item.has("dashboard")
         if (panel) {
             val styles = assets.getJSONArray("panelStyles").objects()
@@ -98,6 +116,8 @@ internal class Inspector(private val ui: Ui, private val draft: LayoutDraft, pri
             setting(content, item, "accent", fallback = entry.getString("cockpit"))
             content.add(slider(tr("Сигнал переключения") + " %", options.optDouble("shiftAt", 96.0),
                 70.0, 100.0, 1.0) { update(options, "shiftAt", it) })
+        }
+        if (cockpit || panel) {
             for (signal in listOf("tc", "abs")) {
                 val border = signal + "Border"
                 content.add(toggle(tr("Подсветка рамки при " + signal.uppercase()), options.optBoolean(border)) {
@@ -106,7 +126,8 @@ internal class Inspector(private val ui: Ui, private val draft: LayoutDraft, pri
                 setting(content, options, border + "Color")
             }
             setting(content, options, "assistBorderWidth")
-        } else if (key != "understeer") {
+        }
+        if (!cockpit && key != "understeer") {
             val showTitle = options.optBoolean("showTitle", !radar && options.optBoolean("labels", true))
             setting(content, options, "showTitle", fallback = showTitle)
             if ("labels" in keys) {

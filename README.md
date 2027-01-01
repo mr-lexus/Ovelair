@@ -1,13 +1,19 @@
 # Ovelair
 
+**Beta / Бета** · Windows 0.7.0-beta.1 · Mobile 0.3.0-beta.1
+
+Explore 147 widgets and dashboards on Windows and 144 on Android, including 48 new widgets. Install this beta manually over your previous public release. For future releases, use **Settings → Updates**. Both apps default to the Beta channel.
+
+В каталоге 147 позиций для ПК и 144 для Android, включая 48 новых виджетов. Установите эту бету вручную поверх предыдущего публичного выпуска. Дальше проверяйте новые версии в разделе «Настройки → Обновления». По умолчанию обе программы используют канал Beta.
+
 Use **Assetto Corsa** and **Assetto Corsa Competizione** telemetry on your Windows HUD, an Android dashboard, or both. Ovelair sends telemetry to each phone or tablet. A shared Rust renderer draws the instruments locally. The apps are free and available in English and Russian.
 
-[Website and quick start](https://mr-lexus.github.io/Ovelair/) · [Сайт и инструкция](https://mr-lexus.github.io/Ovelair/ru/) · [Release notes / Что нового](https://github.com/mr-lexus/Ovelair/releases/tag/v0.6.0-beta.1) · [SHA-256](https://github.com/mr-lexus/Ovelair/releases/download/v0.6.0-beta.1/SHA256SUMS.txt)
+[Website and quick start](https://mr-lexus.github.io/Ovelair/) · [Сайт и инструкция](https://mr-lexus.github.io/Ovelair/ru/) · [Release notes / Что нового](https://github.com/mr-lexus/Ovelair/releases/tag/v0.7.0-beta.1) · [SHA-256](https://github.com/mr-lexus/Ovelair/releases/download/v0.7.0-beta.1/SHA256SUMS.txt)
 
 | Download / Скачать | Requirements / Требования |
 |---|---|
-| [Windows 0.6.0 beta 1](https://github.com/mr-lexus/Ovelair/releases/download/v0.6.0-beta.1/Ovelair_0.6.0_x64-setup.exe) | Windows x64, WebView2. Unsigned installer / Установщик без цифровой подписи |
-| [Ovelair Mobile 0.2.0](https://github.com/mr-lexus/Ovelair/releases/download/v0.6.0-beta.1/Ovelair-Mobile-0.2.0.apk) | Android 8+, ARMv7, ARM64, x86-64. [Переход с тестового APK](docs/android.md#переход-с-тестового-apk-на-публичный) |
+| [Windows 0.7.0 beta 1](https://github.com/mr-lexus/Ovelair/releases/download/v0.7.0-beta.1/Ovelair-Windows-0.7.0-beta.1-x64-setup.exe) | Windows x64, WebView2. No Authenticode signature / Без подписи Authenticode |
+| [Ovelair Mobile 0.3.0 beta 1](https://github.com/mr-lexus/Ovelair/releases/download/v0.7.0-beta.1/Ovelair-Mobile-0.3.0-beta.1.apk) | Android 8+, ARMv7, ARM64, x86-64. [Переход с тестового APK](docs/android.md#переход-с-тестового-apk-на-публичный) |
 
 ![Ovelair Mobile on Android](docs/media/en-mobile.png)
 
@@ -15,13 +21,13 @@ Use **Assetto Corsa** and **Assetto Corsa Competizione** telemetry on your Windo
 2. Run one game at a time in a window or borderless mode. Use the Windows overlay, or enable **Mobile devices** and scan the QR code on the same Wi-Fi network. Compare the codes on both screens before approving. USB tethering and Bluetooth Classic are also supported.
 3. Pick **Instruments**, **Timing**, **Conditions** or **Strategy** on your phone or PC. Each screen can use its own layout or a linked template. Assign keys and wheel buttons by screen or dashboard. Swipe on Android to turn a page.
 
-**Upgrading a test APK?** Save your layouts to the PC first. The public APK uses a new signing key, so it requires a fresh install. Local drafts and preferences disappear on uninstall. Keep the screen on your PC and select it when pairing again.
+**Upgrading from the public 0.2.0 APK?** Install this version over it. If you have an older local test APK with a different signature, save your layouts to your PC first. Local drafts and preferences disappear on uninstall. Keep the screen on your PC and select it when pairing again.
 
 **Linux.** The desktop overlay requires Windows. There is no native Linux build. Android demos run without a PC.
 
 ## О программе
 
-Оверлей для Assetto Corsa и Assetto Corsa Competizione на Windows x64. В библиотеке 99 позиций, включая приборы, готовые панели и пустой конструктор. Каждый виджет можно посмотреть на демоданных. Интерфейс доступен на русском и английском. Поддерживается один игровой монитор, включая ultrawide, в оконном режиме или без рамки. Игровой HUD рисует Rust через Direct2D и DirectComposition. Главное окно и редактор используют Microsoft Edge WebView2 Runtime. Каталог и предпросмотр показывают PNG из того же рендера на фиксированном кадре демотелеметрии.
+Оверлей для Assetto Corsa и Assetto Corsa Competizione на Windows x64. В библиотеке 147 позиций, включая приборы, готовые панели и пустой конструктор. Каждый виджет можно посмотреть на демоданных. Интерфейс доступен на русском и английском. Поддерживается один игровой монитор, включая ultrawide, в оконном режиме или без рамки. Игровой HUD рисует Rust через Direct2D и DirectComposition. Главное окно и редактор используют Microsoft Edge WebView2 Runtime. Каталог и предпросмотр показывают PNG из того же рендера на фиксированном кадре демотелеметрии.
 
 С версии 0.5.0 приложение называется **Ovelair**. Идентификатор приложения и папка настроек не изменились. Перед установкой завершите предыдущую версию через значок в трее.
 
@@ -29,7 +35,7 @@ Use **Assetto Corsa** and **Assetto Corsa Competizione** telemetry on your Windo
 
 ## Панель на Android
 
-**Если у вас тестовый APK**, сначала [сохраните раскладки на ПК](docs/android.md#переход-с-тестового-apk-на-публичный). Из-за смены подписи понадобится переустановка. Локальные черновики и настройки телефона при удалении пропадут.
+**Публичный APK 0.2.0** обновляется поверх установленного приложения. Если у вас старый локальный тестовый APK с другой подписью, сначала [сохраните раскладки на ПК](docs/android.md#переход-с-тестового-apk-на-публичный). Из-за смены подписи понадобится переустановка. Локальные черновики и настройки телефона при удалении пропадут.
 
 Установите Ovelair Mobile на телефон или планшет с Android 8.0 и новее. Для проверки без ПК нажмите **Демо AC** или **Демо ACC**. Во время заезда общий Rust-движок рисует приборы на телефоне. Из игры передаются только данные.
 
@@ -205,7 +211,7 @@ cargo test --release --locked --manifest-path src-tauri/Cargo.toml
 pnpm bundle
 ```
 
-Браузерные тесты используют установленный Chrome. Для проверки собранного приложения закройте его обычный экземпляр и выполните `pnpm test:native`. Тест использует Python 3, временный профиль и локальный порт отладки WebView2. Чтобы дополнительно сверить окно HUD с клиентской областью запущенной игры, передайте `--with-game`.
+Браузерные тесты используют установленный Chrome. Для проверки собранного приложения закройте его обычный экземпляр и выполните `pnpm test:native`. Тест использует Python 3, временный профиль и локальный порт отладки WebView2. Чтобы дополнительно сверить окно HUD с клиентской областью запущенной игры, передайте `--with-game`. Для проверки канала и страницы SimGym после публикации текущей версии используйте `--published`.
 
 Установщик NSIS появляется в `src-tauri/target/release/bundle/nsis`. Он сохраняет техническое имя ACCOverlay для обновления существующей установки. Файл настроек находится в `%APPDATA%\dev.accoverlay.desktop\profiles.json`. При первом сохранении старого профиля позиции виджетов переносятся в раскладку «Основная», а исходный файл копируется в `profiles.v1.json`. Тестовый каталог можно задать переменной `ACCOVERLAY_CONFIG_DIR`. Запись выполняется атомарно. При неизвестной версии профиля запись блокируется.
 
@@ -213,7 +219,7 @@ pnpm bundle
 
 ## Сборка сайта и результаты проверки
 
-GitHub Pages публикует готовые страницы и медиа из каталога `docs` ветки `main`. Установщики для [Windows и Android](docs/android.md#сборка) собираются локально. Готовые файлы и контрольные суммы хранятся в GitHub Releases. Ключи подписи остаются вне проекта.
+GitHub Pages публикует готовые страницы и медиа из каталога `docs` ветки `main`. Установщики для [Windows и Android](docs/android.md#сборка) собираются локально. Готовые файлы и контрольные суммы хранятся в GitHub Releases. Ключи подписи остаются вне проекта. См. [подготовку релиза и активацию каналов](docs/next-release.md).
 
 Для записи превью нужны Windows, Rust, Chrome и FFmpeg с libx264. Обновите мобильные демоданные командой `pnpm mobile:assets`. Запустите `pnpm dev` в отдельном терминале. Vite передаёт каждый кадр локальному Rust-рендеру. Если FFmpeg отсутствует в PATH, укажите путь к нему в `OVE_FFMPEG`. Затем выполните `node scripts/capture-site.mjs` и `python scripts/render-site.py`. Для локального просмотра сайта запустите `python -m http.server 4310 --bind 127.0.0.1 --directory docs`.
 

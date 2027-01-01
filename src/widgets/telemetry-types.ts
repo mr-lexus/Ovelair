@@ -13,6 +13,7 @@ export type MapCar = RadarCar & { player: boolean }
 export type Corners = [number | null, number | null, number | null, number | null]
 type Sectors = [number | null, number | null, number | null]
 export type RaceData = {
+  analysis?: Record<string, unknown>
   trackName: string | null
   trackLengthM: number | null
   sessionType: string | null

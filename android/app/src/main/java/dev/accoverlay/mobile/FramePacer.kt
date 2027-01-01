@@ -1,5 +1,13 @@
 package dev.accoverlay.mobile
 
+internal fun requestedRate(limit: Int, refresh: Float): Int {
+    val hz = Math.round(refresh).takeIf { it > 0 } ?: 60
+    return (if (limit > 0) minOf(hz, limit) else hz).coerceIn(1, 480)
+}
+
+internal fun customRate(value: String): Int? =
+    value.toIntOrNull()?.takeIf { it in 1..480 }
+
 /** Drive the display from vsync, not the arrival time of each TCP packet. */
 internal class FramePacer {
     private var deadline = 0L
@@ -25,7 +33,7 @@ internal class FramePacer {
         deadline += period
         // Two readings straddled a refresh. Preserve the earlier one only
         // when the second just arrived. Skip backlog on slower displays.
-        selected = if (fps == 60 && selected != 0L && sample == selected + 2 && ageMs in 0..6)
+        selected = if (fps >= 60 && selected != 0L && sample == selected + 2 && ageMs in 0..(400L / fps))
             sample - 1 else sample
         return true
     }

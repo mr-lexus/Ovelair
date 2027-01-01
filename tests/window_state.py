@@ -56,11 +56,19 @@ if operation == "driving":
     hud = driving
 if not hud:
     raise RuntimeError("HUD HWND not found")
+if operation == "focus-main":
+    if not main or not user.IsWindowVisible(main):
+        raise RuntimeError("Ovelair main window is unavailable")
+    user.SetForegroundWindow(main)
+user.GetForegroundWindow.restype = win.HWND
+foreground = user.GetForegroundWindow()
 flags = user.GetWindowLongW(hud, -20)
 rect = win.RECT()
 user.GetWindowRect(hud, ctypes.byref(rect))
 result = {
     "visible": bool(user.IsWindowVisible(hud)),
+    "mainForeground": bool(main and main.value == foreground),
+    "hudForeground": hud.value == foreground,
     "mainVisible": bool(main and user.IsWindowVisible(main)),
     "mainMinimized": bool(main and user.IsIconic(main)),
     "mainMaximized": bool(main and user.IsZoomed(main)),

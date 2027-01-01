@@ -39,6 +39,10 @@ import Scene from './Scene.vue'
 import TitleBar from './TitleBar.vue'
 import Editor from './Editor.vue'
 import GuideHelp from './GuideHelp.vue'
+import WidgetHelp from './WidgetHelp.vue'
+import Updates from './Updates.vue'
+import Discover from './Discover.vue'
+import { update, checkUpdates } from './updates'
 import Catalog from './Catalog.vue'
 import LayoutControls from './LayoutControls.vue'
 import DesktopSettings from './DesktopSettings.vue'
@@ -63,8 +67,9 @@ const tabs = {
   help: 'Справка',
 } as const
 const tab = ref<keyof typeof tabs>('overlay')
+const helpKey = ref('')
 const mobileTab = ref<'connect' | 'devices' | 'layouts' | 'metrics'>('connect')
-const settingsTab = ref<'general' | 'metrics' | 'games'>('general')
+const settingsTab = ref<'general' | 'metrics' | 'games' | 'updates' | 'discover'>('general')
 const steeringPath = ref('')
 const savingSteering = ref(false)
 async function exportSteering() {
@@ -84,7 +89,9 @@ const navPaths = {
   settings: 'M3 5h5m3 0h6M3 10h9m3 0h2M3 15h2m3 0h9M8 3v4m4 1v4m-7 1v4',
   help: 'M3 4h5l2 2 2-2h5v12h-5l-2 1-2-1H3zm7 2v11',
 }
+function scrollGuide() { document.querySelector('.help-section')?.scrollIntoView() }
 function navigate(next: keyof typeof tabs, panel: 'general' | 'metrics' = 'general') {
+  helpKey.value = ''
   tab.value = next
   settingsTab.value = panel
 }
@@ -222,6 +229,7 @@ function pageKey(event: KeyboardEvent) {
       !mobileEditing.value && !locked.value) routePageKey(event)
 }
 onMounted(start)
+onMounted(() => { if (!hud) void checkUpdates() })
 onMounted(() => { if (!hud) void startMobile() })
 onMounted(() => { if (!hud) window.addEventListener('keydown', pageKey) })
 onBeforeUnmount(() => window.removeEventListener('keydown', pageKey))
@@ -241,6 +249,7 @@ onBeforeUnmount(() => window.removeEventListener('keydown', pageKey))
           {{ vt(title) }}
         </button>
       </nav>
+      <button v-if="update" class="text-btn" @click="navigate('settings'); settingsTab = 'updates'">↑ v{{ update.version }}</button>
       <div class="console-game">
         <strong>{{ simulator || 'AC / ACC' }}</strong>
         <span>
@@ -365,7 +374,7 @@ onBeforeUnmount(() => window.removeEventListener('keydown', pageKey))
                   </select>
                   <button
                     class="text-btn guide-help-link"
-                    @click="tab = 'help'"
+                    @click="navigate('help'); $nextTick(() => scrollGuide())"
                   >
                     {{ vt('Как настроить') }}
                   </button>
@@ -422,16 +431,21 @@ onBeforeUnmount(() => window.removeEventListener('keydown', pageKey))
         </div>
       </template>
       <Catalog v-else-if="tab === 'catalog' || tab === 'panels'" :key="tab" :gallery="tab === 'panels'"
-        @customize="customize" :units="config.units" :disabled="locked" :added-key="addedKey" :error="error"
+        @help="key => { helpKey = key; tab = 'help' }" @customize="customize" :units="config.units" :disabled="locked" :added-key="addedKey" :error="error"
         :theme="hudLayout.theme ?? 'classic'" :layout-name="hudLayout.name"
         @add="(key, page) => action(() => addFromCatalog(key, page))" @closed="addedKey = ''" />
-      <GuideHelp v-else-if="tab === 'help'" :shortcut="config.shortcut" />
+      <template v-else-if="tab === 'help'">
+        <WidgetHelp :initial="helpKey" @back="navigate(helpKey.startsWith('dash-') ? 'panels' : 'catalog')" />
+        <GuideHelp :shortcut="config.shortcut" />
+      </template>
       <MobileDevices v-else-if="tab === 'mobile'" v-model="mobileTab" />
       <template v-else>
         <nav class="settings-tabs" :aria-label="vt('Настройки')">
           <button :aria-pressed="settingsTab === 'general'" @click="settingsTab = 'general'">{{ vt('Основные') }}</button>
           <button :aria-pressed="settingsTab === 'games'" @click="settingsTab = 'games'">{{ vt('Подключение к играм') }}</button>
           <button :aria-pressed="settingsTab === 'metrics'" @click="settingsTab = 'metrics'">{{ vt('Диагностика') }}</button>
+          <button :aria-pressed="settingsTab === 'updates'" @click="settingsTab = 'updates'">{{ config.locale === 'en' ? 'Updates' : 'Обновления' }}</button>
+          <button :aria-pressed="settingsTab === 'discover'" @click="settingsTab = 'discover'">{{ config.locale === 'en' ? 'Apps' : 'Приложения' }}</button>
         </nav>
         <section v-if="settingsTab === 'metrics'" class="panel details-panel">
         <header class="panel-head">
@@ -493,6 +507,8 @@ onBeforeUnmount(() => window.removeEventListener('keydown', pageKey))
         </div>
       </section>
         <GameSetup v-else-if="settingsTab === 'games'" :english="config.locale === 'en'" />
+        <Updates v-else-if="settingsTab === 'updates'" />
+        <Discover v-else-if="settingsTab === 'discover'" />
         <DesktopSettings v-else :disabled="locked" />
       </template>
     </main>

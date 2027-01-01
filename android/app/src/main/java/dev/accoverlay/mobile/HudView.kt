@@ -141,6 +141,13 @@ internal class HudView(context: Context, private val tile: Boolean = false) : Vi
         }
     }
 
+    fun interpolate(fraction: Float) {
+        if (renderer != 0L && live == null) {
+            Native.interpolate(renderer, fraction)
+            invalidate()
+        }
+    }
+
     fun scheduleFrame() {
         if (!scheduled && live != null && isShown && renderer != 0L) {
             scheduled = true
@@ -159,14 +166,15 @@ internal class HudView(context: Context, private val tile: Boolean = false) : Vi
         if (isVisible) scheduleFrame() else stopFrames()
     }
 
-    private fun limit(now: Long) = if (fpsLimit != 0) fpsLimit else if (now < auto30Until) 30 else 60
+    fun limit(now: Long) = requestedRate(
+        if (fpsLimit == 0 && now < auto30Until) 30 else fpsLimit, display?.refreshRate ?: 60f)
 
     override fun doFrame(frameTimeNanos: Long) {
         scheduled = false
         val link = live ?: return
         if (!isShown || !link.connected) return
         // Stay idle between samples. Request another vsync only if a sample
-        // remains queued or we waited for the 30/60 FPS limit.
+        // remains queued or we waited for the selected FPS limit.
         val samples = link.samples
         val age = SystemClock.elapsedRealtime() - link.lastPacket
         if (pacer.due(frameTimeNanos, limit(SystemClock.uptimeMillis()), samples, age)) invalidate()
@@ -203,7 +211,7 @@ internal class HudView(context: Context, private val tile: Boolean = false) : Vi
         // A static catalog or editor preview must not replace the last driving measurement.
         if (editing || tile) return
         val micros = (System.nanoTime() - begin) / 1000
-        if (micros > 14_000) slow++
+        if (micros > 850_000 / limit(now)) slow++
         drawTimes[frames % drawTimes.size] = micros
         frames++
         if (now - start >= 1000) {
@@ -211,7 +219,7 @@ internal class HudView(context: Context, private val tile: Boolean = false) : Vi
             val count = min(frames, drawTimes.size)
             drawTimes.sort(0, count)
             drawP95Micros = drawTimes[(count * 95 - 1) / 100]
-            if (fpsLimit == 0 && limit(now) == 60 && frames > 10 && slow * 10 > frames) {
+            if (fpsLimit == 0 && limit(now) > 30 && frames > 10 && slow * 10 > frames) {
                 auto30Until = now + 15_000
             }
             start = now

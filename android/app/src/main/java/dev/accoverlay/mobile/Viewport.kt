@@ -6,11 +6,11 @@ import kotlin.math.max
 import kotlin.math.roundToInt
 
 /** One logical pixel grid for the phone, its editor and the desktop preview. */
-internal data class Viewport(val width: Int, val height: Int, val safe: List<Int>) {
+internal data class Viewport(val width: Int, val height: Int, val safe: List<Int>, val fps: Int = 60) {
     val insetSpan get() = max(width - safe[0] - safe[2], height - safe[1] - safe[3]).coerceAtLeast(1).toFloat()
 
     fun applyTo(message: JSONObject): JSONObject = message.put("width", width).put("height", height)
-        .put("safe", JSONArray(safe))
+        .put("safe", JSONArray(safe)).put("fps", fps).put("analytics", true)
 
     companion object {
         val noCutout = listOf(0, 0, 0, 0)
