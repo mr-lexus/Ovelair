@@ -42,10 +42,14 @@ import GuideHelp from './GuideHelp.vue'
 import Catalog from './Catalog.vue'
 import LayoutControls from './LayoutControls.vue'
 import DesktopSettings from './DesktopSettings.vue'
+import GameSetup from './GameSetup.vue'
+import MobileDevices from './MobileDevices.vue'
+import { mobileEditing, mobileStatus, startMobile } from './mobile'
 import { addWidget, widgetTitle } from './layout-presets'
 import { addons } from './widgets/addons'
 import { cockpitPages, isCockpit, nextPage, overviewPage, widgetByKey } from './widgets/catalog'
-import { defaultPageBindings, keyBinding, pageActions } from './page-bindings'
+import { pageActions } from './page-bindings'
+import { routePageKey } from './page-controls'
 import { cockpitSample } from './widgets/demo'
 const hud = new URLSearchParams(location.search).get('window') === 'overlay'
 document.documentElement.classList.toggle('hud-window', hud)
@@ -54,11 +58,13 @@ const tabs = {
   overlay: 'Мой HUD',
   panels: 'Панели',
   catalog: 'Виджеты',
+  mobile: 'Мобильные устройства',
   settings: 'Настройки',
   help: 'Справка',
 } as const
 const tab = ref<keyof typeof tabs>('overlay')
-const settingsTab = ref<'general' | 'metrics'>('general')
+const mobileTab = ref<'connect' | 'devices' | 'layouts' | 'metrics'>('connect')
+const settingsTab = ref<'general' | 'metrics' | 'games'>('general')
 const steeringPath = ref('')
 const savingSteering = ref(false)
 async function exportSteering() {
@@ -74,6 +80,7 @@ const navPaths = {
   overlay: 'M2.5 4.5h15v11h-15zM6 11v2m4-5v5m4-3v3',
   panels: 'M2 15a8.6 8.6 0 1 1 16 0H2zm8-4 4-5M6 9l-1-1m5-2V4m5 7h1M10 10a1 1 0 1 0 .1 0',
   catalog: 'M3 3h5v5H3zm9 0h5v5h-5zM3 12h5v5H3zm9 0h5v5h-5z',
+  mobile: 'M6 2h8q1 0 1 1v14q0 1-1 1H6q-1 0-1-1V3q0-1 1-1M9 15h2',
   settings: 'M3 5h5m3 0h6M3 10h9m3 0h2M3 15h2m3 0h9M8 3v4m4 1v4m-7 1v4',
   help: 'M3 4h5l2 2 2-2h5v12h-5l-2 1-2-1H3zm7 2v11',
 }
@@ -99,7 +106,8 @@ const assistMode = computed(() =>
 )
 const cockpit = computed(() => hudLayout.value.extras?.find(w => w.enabled !== false && isCockpit(w.key)))
 const currentPage = computed(() => {
-  const page = nextPage(Number(cockpit.value?.options.page ?? overviewPage), frame.value.pageOffset)
+  const page = nextPage(Number(cockpit.value?.options.page ?? overviewPage),
+    frame.value.pageOffsets?.[cockpit.value?.id ?? ''] ?? frame.value.pageOffset)
   return cockpitPages.findIndex(item => item.id === page)
 })
 const previewWidgets = computed(() => [
@@ -108,7 +116,7 @@ const previewWidgets = computed(() => [
     ...w, lamps: w.lamps.map(lamp => ({ ...lamp, idle: true })),
   }))),
   ...(hudLayout.value.extras ?? []).map(w => isCockpit(w.key)
-    ? { ...w, options: { ...w.options, page: nextPage(Number(w.options.page ?? overviewPage), frame.value.pageOffset) } } : w),
+    ? { ...w, options: { ...w.options, page: nextPage(Number(w.options.page ?? overviewPage), frame.value.pageOffsets?.[w.id] ?? frame.value.pageOffset) } } : w),
   ...guides.value,
 ])
 const lamps = computed(() => hudLayout.value.widgets.flatMap((w) => w.lamps))
@@ -210,22 +218,18 @@ async function changeView(e: Event) {
   await persist(c)
 }
 function pageKey(event: KeyboardEvent) {
-  if (tab.value !== 'overlay' || offlineEditing.value || locked.value || !cockpit.value ||
-    (event.target as HTMLElement)?.closest?.('input,select,textarea,dialog,[contenteditable=true]')) return
-  const key = keyBinding(event)
-  if (!key) return
-  const index = (config.value.pageBindings ?? defaultPageBindings).indexOf(key)
-  if (index < 0) return
-  event.preventDefault()
-  if (!event.repeat) void action(() => turnPage(index ? 1 : -1))
+  if ((tab.value === 'overlay' || tab.value === 'mobile') && !offlineEditing.value &&
+      !mobileEditing.value && !locked.value) routePageKey(event)
 }
 onMounted(start)
+onMounted(() => { if (!hud) void startMobile() })
 onMounted(() => { if (!hud) window.addEventListener('keydown', pageKey) })
 onBeforeUnmount(() => window.removeEventListener('keydown', pageKey))
 </script>
 <template>
   <TitleBar v-if="!hud" :native="native" />
-  <Editor v-if="showingEditor || (!hud && offlineEditing)" :offline="!hud && offlineEditing" :initial="initialWidget" :template-key="templateKey" />
+  <Editor v-if="!hud && mobileEditing" offline mobile />
+  <Editor v-else-if="showingEditor || (!hud && offlineEditing)" :offline="!hud && offlineEditing" :initial="initialWidget" :template-key="templateKey" />
   <div v-else-if="!hud" class="shell">
     <aside class="console-nav">
       <nav :aria-label="vt('Разделы')">
@@ -246,6 +250,8 @@ onBeforeUnmount(() => window.removeEventListener('keydown', pageKey))
       </div>
     </aside>
     <main>
+      <button v-if="tab !== 'mobile' && mobileStatus.pending" class="pairing-alert"
+        @click="navigate('mobile'); mobileTab = 'connect'">{{ vt('Запрос на подключение') }} · {{ mobileStatus.pending.name }} →</button>
       <p v-if="error || frame.notice" class="error" role="alert">
         {{ translatedError(error || frame.notice) }}
       </p>
@@ -420,9 +426,11 @@ onBeforeUnmount(() => window.removeEventListener('keydown', pageKey))
         :theme="hudLayout.theme ?? 'classic'" :layout-name="hudLayout.name"
         @add="(key, page) => action(() => addFromCatalog(key, page))" @closed="addedKey = ''" />
       <GuideHelp v-else-if="tab === 'help'" :shortcut="config.shortcut" />
+      <MobileDevices v-else-if="tab === 'mobile'" v-model="mobileTab" />
       <template v-else>
         <nav class="settings-tabs" :aria-label="vt('Настройки')">
           <button :aria-pressed="settingsTab === 'general'" @click="settingsTab = 'general'">{{ vt('Основные') }}</button>
+          <button :aria-pressed="settingsTab === 'games'" @click="settingsTab = 'games'">{{ vt('Подключение к играм') }}</button>
           <button :aria-pressed="settingsTab === 'metrics'" @click="settingsTab = 'metrics'">{{ vt('Диагностика') }}</button>
         </nav>
         <section v-if="settingsTab === 'metrics'" class="panel details-panel">
@@ -484,6 +492,7 @@ onBeforeUnmount(() => window.removeEventListener('keydown', pageKey))
           <p v-if="steeringPath" role="status">{{ vt('Запись сохранена') }} · {{ steeringPath }}</p>
         </div>
       </section>
+        <GameSetup v-else-if="settingsTab === 'games'" :english="config.locale === 'en'" />
         <DesktopSettings v-else :disabled="locked" />
       </template>
     </main>

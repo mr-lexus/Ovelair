@@ -26,6 +26,29 @@ fn cockpit_keys() -> impl Iterator<Item = &'static str> {
 }
 
 #[test]
+fn desktop_draws_race_fields_and_panels_from_android_templates() {
+    let assets: Value = serde_json::from_str(include_str!(
+        "../../../android/app/src/main/assets/mobile.json"
+    )).unwrap();
+    let templates = assets["catalog"].as_array().unwrap();
+    for (demo, locale) in [("demo", "ru"), ("acDemo", "en")] {
+        let frame: Data = serde_json::from_value(assets[demo].clone()).unwrap();
+        for key in [
+            "leaderboard", "relative", "battle", "track-info", "session-info", "weather-pro",
+            "lap-history", "race-strategy", "best-sectors", "consistency", "position-change",
+            "race-pace", "tyre-monitor", "fuel-per-lap", "stint-time", "pit-time", "lap-comparison",
+            "dash-duel-pro", "dash-qualifying-pro", "dash-strategy", "dash-conditions", "dash-race-pro",
+        ] {
+            let entry = templates.iter().find(|item| item["key"] == key).unwrap();
+            let hud = scene(json!({"locale":locale, "widgets":[entry["template"].clone()]}));
+            let render = |data: &Data| graphics::bitmap(&hud, data, 500, 350, 1.).unwrap().0;
+            let live = render(&frame);
+            assert!(live != render(&Data::default()), "{key} has no live output in {demo}");
+        }
+    }
+}
+
+#[test]
 fn cockpit_layouts_are_distinct_and_respond_to_the_shift_threshold() {
     let data = Data {
         sample: json!({"rpm":7200, "maxRpm":8000, "gear":4, "speedKmh":180}),
@@ -653,7 +676,11 @@ fn radar_has_transparent_corners_and_separate_fill_and_traffic() {
     let (faded, _) = render(json!({"innerOpacity":0.5}), 0.5);
     assert!((63..=65).contains(&pixel(&faded, 93, 87)[3]));
     assert!((127..=129).contains(&pixel(&faded, 78, 76)[3]));
-    let (_, titled) = render(json!({"showTitle":true,"labels":true}), 1.);
+    let (_, fitted) = render(json!({"showTitle":true,"labels":true}), 1.);
+    assert_eq!(fitted[0].height, 150.);
+    let titled_scene = scene(json!({"widgets":[{"type":"extra","key":"radar",
+        "at":{"x":0.5,"y":0.5},"options":{"showTitle":true,"labels":true}}]}));
+    let (_, titled) = graphics::bitmap(&titled_scene, &data, 156, 166, 1.).unwrap();
     assert_eq!(titled[0].height, 166.);
 }
 

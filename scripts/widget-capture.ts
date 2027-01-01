@@ -32,7 +32,8 @@ function entries(lang: Locale) {
       key, title: vt(title), description: vt(description), category, categoryName: vt(category),
       cockpit: isCockpit(key), acTitle: vt(ac.title), acDescription: vt(ac.description),
       acClip: isCockpit(key) || ['dash-gt', 'dash-gt-elite', 'dash-gt-pro',
-        'coolant', 'brake-life', 'tyre-sets', 'electronics', 'conditions',
+        'coolant', 'brake-life', 'tyre-sets', 'electronics', 'conditions', 'weather-pro', 'dash-conditions',
+        'leaderboard', 'relative', 'battle', 'dash-duel-pro', 'dash-race-pro', 'race-strategy', 'dash-strategy',
         'dash-endurance-pro', 'dash-control', 'dash-braking', 'dash-battle',
         'dash-endurance', 'dash-pit', 'dash-race'].includes(key),
     }
@@ -54,6 +55,7 @@ async function draw(ms: number) {
   const step = ms >= 1900
   const frame = demoData(ms + 2100)
   const sample = frame.sample!
+  const race = sample.race!
   if (widget.value && isCockpit(key.value)) {
     const page = cockpitPages[Math.floor(ms / 1200)].id
     widget.value = { ...widget.value, options: { ...widget.value.options, page } }
@@ -67,6 +69,7 @@ async function draw(ms: number) {
       sample.coolantC = 85 + wave * 4
       sample.airTempC = step ? 27 : 26
       break
+    case 'tyre-monitor':
     case 'pressure':
       sample.pressurePsi = [26.2 + wave * .6, 26.4 + wave * .6, 26.1 + wave * .5, 26.3 + wave * .4]
       break
@@ -116,6 +119,32 @@ async function draw(ms: number) {
       sample.fuelLiters = 24.8 - ms / 5900
       sample.fuelLaps = 8.8 - ms / 6200
       break
+    case 'pit-time':
+      race.pitMs = 28_317 + Math.round(ms)
+      break
+    case 'position-change':
+      race.positionChange = step ? 4 : 3
+      break
+    case 'dash-qualifying-pro':
+    case 'lap-history':
+    case 'consistency':
+    case 'best-sectors':
+    case 'race-pace':
+    case 'fuel-per-lap':
+    case 'lap-comparison':
+      if (step) {
+        sample.lastLapMs = 106_921
+        sample.fuelPerLap = 2.81
+        race.consistencyMs = 562
+        race.bestSectorsMs = [36_215, 32_641, 37_591]
+        race.history = [...race.history, {
+          lap: 7, timeMs: sample.lastLapMs, sectorsMs: [36_215, 32_775, 37_931],
+          valid: true, position: 5, fuelLiters: 2.67,
+        }]
+      }
+      break
+    case 'dash-conditions':
+    case 'weather-pro':
     case 'conditions':
       sample.roadTempC = step ? 33 : 34
       sample.rain = step ? 'Слабый дождь' : 'Сухо'
@@ -132,6 +161,11 @@ async function draw(ms: number) {
   nudge.value = (wave - .5) * .15
   const data = originalAc ? acPreview(frame) : frame
   const ac = data.sample?.ac
+  if (ac) {
+    // The original AC module has no car numbers or mandatory pit stop count.
+    race.standings.forEach(driver => { driver.number = null })
+    data.sample!.mandatoryPits = null
+  }
   if (ac && step) {
     ac.stintLap = 5
     ac.peakBrakeC = [712, 742, 560, 565]

@@ -1,4 +1,5 @@
 node_modules/
+.pnpm-store/
 dist/
 target/
 src-tauri/target/
@@ -7,3 +8,20 @@ test-results/
 playwright-report/
 # The original private preview backdrop is excluded from the public project.
 src/assets/cockpit.jpg
+android/.gradle/
+android/.kotlin/
+android/.idea/
+android/local.properties
+android/**/build/
+android/build/
+# Signing material and developer-specific Android settings stay outside Git.
+*.jks
+*.keystore
+*.p12
+*.pfx
+*.key
+*.apk
+*.aab
+keystore.properties
+signing.properties
+__pycache__/

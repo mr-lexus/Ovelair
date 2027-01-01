@@ -1,12 +1,53 @@
 # Ovelair
 
-A free, customizable Windows HUD for Assetto Corsa and Assetto Corsa Competizione. Place car-width guides, timing and telemetry widgets over your cockpit. Start with a preset or build a dashboard from individual fields. The overlay detects the game window when you start a session. For radar, rivals and gaps in the original Assetto Corsa, copy the [Ovelair folder](assetto-corsa/apps/python/Ovelair) into the game's `apps/python` directory and enable Ovelair under Options → General → UI Modules. Restart the session.
+Use **Assetto Corsa** and **Assetto Corsa Competizione** telemetry on your Windows HUD, an Android dashboard, or both. Ovelair sends telemetry to each phone or tablet. A shared Rust renderer draws the instruments locally. The apps are free and available in English and Russian.
 
-[Website and quick start](https://mr-lexus.github.io/Ovelair/) · [Сайт и инструкция](https://mr-lexus.github.io/Ovelair/ru/) · [Windows beta](https://github.com/mr-lexus/Ovelair/releases/tag/v0.5.1-beta.1)
+[Website and quick start](https://mr-lexus.github.io/Ovelair/) · [Сайт и инструкция](https://mr-lexus.github.io/Ovelair/ru/) · [Release notes / Что нового](https://github.com/mr-lexus/Ovelair/releases/tag/v0.6.0-beta.1) · [SHA-256](https://github.com/mr-lexus/Ovelair/releases/download/v0.6.0-beta.1/SHA256SUMS.txt)
 
-Оверлей для Assetto Corsa и Assetto Corsa Competizione на Windows x64. В библиотеке 77 позиций для габаритов, управления, темпа и гонки, включая готовые панели и пустой конструктор. Каждый виджет можно посмотреть на демоданных. Интерфейс доступен на русском и английском. Поддерживается один игровой монитор, включая ultrawide, в оконном режиме или без рамки. Игровой HUD рисует Rust через Direct2D и DirectComposition. Главное окно и редактор используют Microsoft Edge WebView2 Runtime. Каталог и предпросмотр показывают PNG из того же рендера на фиксированном кадре демотелеметрии.
+| Download / Скачать | Requirements / Требования |
+|---|---|
+| [Windows 0.6.0 beta 1](https://github.com/mr-lexus/Ovelair/releases/download/v0.6.0-beta.1/Ovelair_0.6.0_x64-setup.exe) | Windows x64, WebView2. Unsigned installer / Установщик без цифровой подписи |
+| [Ovelair Mobile 0.2.0](https://github.com/mr-lexus/Ovelair/releases/download/v0.6.0-beta.1/Ovelair-Mobile-0.2.0.apk) | Android 8+, ARMv7, ARM64, x86-64. [Переход с тестового APK](docs/android.md#переход-с-тестового-apk-на-публичный) |
+
+![Ovelair Mobile on Android](docs/media/en-mobile.png)
+
+1. Exit the old Windows app from the tray. Install Ovelair and open **Settings → Game setup**. Review the proposed changes. In AC, enable Ovelair in **Options → General → UI Modules** and start a new session. Restart ACC if you change its Broadcasting settings.
+2. Run one game at a time in a window or borderless mode. Use the Windows overlay, or enable **Mobile devices** and scan the QR code on the same Wi-Fi network. Compare the codes on both screens before approving. USB tethering and Bluetooth Classic are also supported.
+3. Pick **Instruments**, **Timing**, **Conditions** or **Strategy** on your phone or PC. Each screen can use its own layout or a linked template. Assign keys and wheel buttons by screen or dashboard. Swipe on Android to turn a page.
+
+**Upgrading a test APK?** Save your layouts to the PC first. The public APK uses a new signing key, so it requires a fresh install. Local drafts and preferences disappear on uninstall. Keep the screen on your PC and select it when pairing again.
+
+**Linux.** The desktop overlay requires Windows. There is no native Linux build. Android demos run without a PC.
+
+## О программе
+
+Оверлей для Assetto Corsa и Assetto Corsa Competizione на Windows x64. В библиотеке 99 позиций, включая приборы, готовые панели и пустой конструктор. Каждый виджет можно посмотреть на демоданных. Интерфейс доступен на русском и английском. Поддерживается один игровой монитор, включая ultrawide, в оконном режиме или без рамки. Игровой HUD рисует Rust через Direct2D и DirectComposition. Главное окно и редактор используют Microsoft Edge WebView2 Runtime. Каталог и предпросмотр показывают PNG из того же рендера на фиксированном кадре демотелеметрии.
 
 С версии 0.5.0 приложение называется **Ovelair**. Идентификатор приложения и папка настроек не изменились. Перед установкой завершите предыдущую версию через значок в трее.
+
+Нативной версии для Linux нет. Для передачи живой телеметрии на телефон нужен ПК с Windows. Деморежим Android можно использовать отдельно.
+
+## Панель на Android
+
+**Если у вас тестовый APK**, сначала [сохраните раскладки на ПК](docs/android.md#переход-с-тестового-apk-на-публичный). Из-за смены подписи понадобится переустановка. Локальные черновики и настройки телефона при удалении пропадут.
+
+Установите Ovelair Mobile на телефон или планшет с Android 8.0 и новее. Для проверки без ПК нажмите **Демо AC** или **Демо ACC**. Во время заезда общий Rust-движок рисует приборы на телефоне. Из игры передаются только данные.
+
+1. В Ovelair на Windows откройте **Мобильные устройства → Подключение** и разрешите подключение.
+2. На телефоне откройте **Подключение**. В одной сети Wi-Fi отсканируйте QR-код компьютера. Для USB включите системный USB-модем и выберите на ПК адрес этого подключения. Для Bluetooth сначала выполните сопряжение в настройках системы.
+3. Сверьте все 12 символов на обоих экранах. Если коды совпадают, подтвердите подключение на ПК.
+4. Нажмите **Настроить HUD** на телефоне или откройте редактор в разделе **Мобильные устройства → Раскладки** на компьютере.
+5. Нажмите **Запустить HUD**. Листайте страницы свайпом. Чтобы выйти, удерживайте палец на экране.
+
+Телефоны и планшеты работают одновременно. У каждого экрана свои раскладки. Можно разослать связанный шаблон, настроить каждый прибор отдельно и скрыть HUD на игровом мониторе. Подробнее о [настройке виджетов, кнопках и сборке APK](docs/android.md).
+
+В «Раскладки → Новая раскладка» есть четыре готовых варианта. «Приборы» показывают обороты, скорость и передачу. «Хронометраж» объединяет сводку сессии, таблицу лидеров и историю кругов. «Условия» показывают погоду, трассу и шины. «Стратегия» помогает рассчитать дозаправку и отслеживать время отрезка и пит-стопа. Каждый вариант можно изменить независимо.
+
+![Пример мобильной панели Ovelair](docs/media/ru-mobile.png)
+
+## Подключение к играм
+
+В разделе **Настройки → Подключение к играм** проверьте список изменений и нажмите **Настроить**. Программа подготовит модуль Ovelair для AC и настройки Broadcasting для ACC. Перед заменой файла она создаст резервную копию. Для AC включите модуль в лаунчере и начните новый заезд. Перезапустите ACC после изменения настроек. Сведения об источниках и пропусках есть в [справочнике телеметрии](docs/telemetry.md).
 
 ## Первая Assetto Corsa
 
@@ -14,7 +55,7 @@ A free, customizable Windows HUD for Assetto Corsa and Assetto Corsa Competizion
 
 Для радара, интервалов, соперников на карте и проверки валидности круга включите модуль Ovelair. Он использует встроенный Python игры. Устанавливать Python отдельно или ставить CSP не требуется.
 
-1. Скопируйте папку [Ovelair](assetto-corsa/apps/python/Ovelair) в `assettocorsa/apps/python`. В установленной версии папка находится в `assetto-corsa/apps/python` рядом с программой.
+1. Если вы выбрали ручную установку, скопируйте папку [Ovelair](assetto-corsa/apps/python/Ovelair) в `assettocorsa/apps/python`. В установленной версии папка находится в `assetto-corsa/apps/python` рядом с программой.
 2. В лаунчере AC откройте **Options → General → UI Modules** и включите **Ovelair**. Начните новый заезд.
 3. В оверлее откройте **Настройки → Диагностика**. Во время езды проверьте строки **UDP** и **Ovelair**.
 
@@ -59,14 +100,14 @@ A free, customizable Windows HUD for Assetto Corsa and Assetto Corsa Competizion
 
 ## Приборные панели
 
-В разделе «Панели» есть 32 готовые приборные панели и пустая сетка. Найдите шаблон по названию или стилю. Кнопка «Добавить» сразу сохраняет панель в выбранной раскладке. Отмена в редакторе не меняет сохранённую раскладку.
+В разделе «Панели» есть 37 готовых приборных панелей и пустая сетка. Для сравнения темпа выберите «Борьба» или «Квалификация». Для расчёта отрезка подойдёт «Стратегия». «Условия» объединяет погоду и сведения о трассе. «Гонка» показывает позицию и таблицу лидеров. Состав полей можно изменить в конструкторе.
 
 ### Панели с листанием страниц
 
 1. В разделе «Панели» выберите фильтр «С листанием страниц». Откройте одну из девяти панелей.
 2. Новые панели открываются на странице «Обзор». Можно выбрать другую стартовую страницу — «Шасси», «Тормоза», «Шины» или «Топливо». Нажмите «Добавить в HUD», чтобы сохранить выбор.
 3. Кнопка «Настроить» открывает редактор. Здесь можно изменить стартовую страницу, акцент, размер, прозрачность и порог сигнала переключения в процентах от максимальных оборотов.
-4. В «Мой HUD» и в заезде используйте `PageUp` и `PageDown`. Все многостраничные панели листаются вместе по кругу, каждая от своей стартовой страницы. При перезапуске приложения откроются стартовые страницы.
+4. По умолчанию `PageUp` и `PageDown` листают панели на ПК и телефонах. Каждая панель делает шаг от своей текущей страницы. В настройках можно выбрать отдельную кнопку для прибора, устройства или группы и включить синхронизацию по первой выбранной панели.
 
 На странице **«Обзор»** видны давление и температура ядра каждой шины, остаток топлива в литрах, расход на круг и температура охлаждающей жидкости двигателя. Ранее сохранённые стартовые страницы сохраняют своё назначение.
 
@@ -137,6 +178,17 @@ A free, customizable Windows HUD for Assetto Corsa and Assetto Corsa Competizion
 
 Позиции и настройки индикаторов хранятся в раскладке. Для каждой машины приложение запоминает последний именованный вид и его калибровки. После изменения положения кресла или FOV откалибруйте риски заново. После смены пропорций окна подтвердите новую геометрию в редакторе. В деморежиме калибровка сохраняется в отдельном профиле `demo_gt3`.
 
+## Состав монорепозитория
+
+| Каталог | Содержимое |
+|---|---|
+| [src](src) и [src-tauri](src-tauri) | Интерфейс Windows, оверлей, телеметрия и сервер мобильных устройств |
+| [src-tauri/src/hud](src-tauri/src/hud) | Общий Rust-рендер виджетов |
+| [android/app](android/app) и [android/native](android/native) | Мобильный интерфейс Kotlin и связь с Rust через JNI |
+| [assetto-corsa](assetto-corsa) | Модуль для первой Assetto Corsa |
+| [docs](docs) и [docs/ru](docs/ru) | Английская и русская страницы GitHub Pages, превью и инструкции |
+| [scripts](scripts) и [tests](tests) | Генерация ресурсов, замеры и сквозные проверки |
+
 ## Разработка и сборка
 
 Нужны Node.js 24, pnpm, Rust MSVC, Visual Studio C++ Build Tools и Windows SDK. Используйте корень этого проекта.
@@ -161,9 +213,9 @@ pnpm bundle
 
 ## Сборка сайта и результаты проверки
 
-GitHub Pages берёт готовую страницу и медиа из каталога `docs`. Для локального просмотра выполните `python -m http.server 1492 --directory docs`.
+GitHub Pages публикует готовые страницы и медиа из каталога `docs` ветки `main`. Установщики для [Windows и Android](docs/android.md#сборка) собираются локально. Готовые файлы и контрольные суммы хранятся в GitHub Releases. Ключи подписи остаются вне проекта.
 
-Для записи превью нужны Windows, Rust, Chrome и FFmpeg с libx264. Vite передаёт каждый кадр локальному Rust-рендеру. Запустите `pnpm dev` в отдельном терминале. Если FFmpeg отсутствует в PATH, укажите путь к нему в `OVE_FFMPEG`. Затем выполните `node scripts/capture-site.mjs` и `python scripts/render-site.py`. Для локального просмотра сайта запустите `python -m http.server 4310 --bind 127.0.0.1 --directory docs`.
+Для записи превью нужны Windows, Rust, Chrome и FFmpeg с libx264. Обновите мобильные демоданные командой `pnpm mobile:assets`. Запустите `pnpm dev` в отдельном терминале. Vite передаёт каждый кадр локальному Rust-рендеру. Если FFmpeg отсутствует в PATH, укажите путь к нему в `OVE_FFMPEG`. Затем выполните `node scripts/capture-site.mjs` и `python scripts/render-site.py`. Для локального просмотра сайта запустите `python -m http.server 4310 --bind 127.0.0.1 --directory docs`.
 
 [Ревью виджетов и результаты проверки](docs/widget-audit.md) · [Лицензия Apache-2.0](LICENSE)
 

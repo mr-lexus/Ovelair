@@ -7,7 +7,7 @@ use std::{
     thread,
     time::{Duration, Instant},
 };
-use tauri::{State, WebviewWindow, ipc::Channel};
+use tauri::{AppHandle, Manager, State, WebviewWindow, ipc::Channel};
 use tauri_plugin_global_shortcut::Shortcut;
 use windows::{
     Win32::{
@@ -20,6 +20,9 @@ use windows::{
 };
 
 pub const CONFLICT: &str = "Эта кнопка уже назначена. Выберите другую.";
+mod routing;
+pub use routing::swipe;
+use routing::{Route, dispatch, routes};
 static KEYS: LazyLock<Value> =
     LazyLock::new(|| serde_json::from_str(include_str!("../../src/page-keys.json")).unwrap());
 
@@ -30,7 +33,7 @@ pub struct Button {
     button: u8,
 }
 
-#[derive(Deserialize, Debug)]
+#[derive(Clone, Deserialize, Debug)]
 #[serde(untagged)]
 enum Binding {
     Keyboard(String),
@@ -52,12 +55,11 @@ fn keyboard(key: &str) -> Option<(i32, [bool; 3])> {
     Some((KEYS[code].as_i64()? as i32, modifiers))
 }
 
-pub fn validate(value: &Value, reserved: &[Shortcut]) -> Result<(), String> {
+fn validate_bindings<'a>(bindings: impl Iterator<Item = &'a Binding>, reserved: &[Shortcut]) -> Result<(), String> {
     let invalid = "Некорректная кнопка листания";
-    let bindings: Bindings = serde_json::from_value(value.clone()).map_err(|_| invalid)?;
     let mut used = reserved.to_vec();
     let mut buttons = Vec::new();
-    for b in bindings.iter().flatten() {
+    for b in bindings {
         match b {
             Binding::Keyboard(key) => {
                 keyboard(key).ok_or(invalid)?;
@@ -84,6 +86,41 @@ pub fn validate(value: &Value, reserved: &[Shortcut]) -> Result<(), String> {
                 buttons.push((&b.device, b.button));
             }
         }
+    }
+    Ok(())
+}
+
+#[cfg(test)]
+fn validate(value: &Value, reserved: &[Shortcut]) -> Result<(), String> {
+    let bindings: Bindings = serde_json::from_value(value.clone()).map_err(|_| "Некорректная кнопка листания")?;
+    validate_bindings(bindings.iter().flatten(), reserved)
+}
+
+pub fn validate_config(profile: &Value, reserved: &[Shortcut]) -> Result<(), String> {
+    let routes = routes(profile)?;
+    validate_bindings(routes.iter().map(|r| &r.binding), reserved)
+}
+
+pub fn advance(current: u8, step: i8) -> u8 {
+    (current as i16 + step as i16).rem_euclid(acc_overlay::hud::COCKPIT_PAGES.len() as i16) as u8
+}
+
+pub fn start_page(widget: &Value) -> u8 {
+    widget["options"]["page"].as_u64().unwrap_or(4) as u8
+}
+
+#[tauri::command]
+pub fn press_page_key(window: WebviewWindow, shared: State<Shared>, key: String) -> Result<(), String> {
+    crate::main_only(&window)?;
+    let profile = {
+        let state = shared.lock().unwrap();
+        if state.capture.is_some() || state.editing { return Ok(()); }
+        state.render_profile.clone()
+    };
+    if let Some(profile) = profile
+        && let Some(route) = routes(&profile)?.iter().find(|r| matches!(&r.binding, Binding::Keyboard(k) if k == &key))
+    {
+        dispatch(window.app_handle(), route, false)?;
     }
     Ok(())
 }
@@ -215,32 +252,24 @@ impl Controller {
     }
 }
 
-fn bindings(profile: &Value) -> Bindings {
-    let id = profile["activeLayoutId"].as_str().unwrap_or("");
-    let enabled = profile["layouts"][id]["extras"].as_array().is_some_and(|widgets| {
-        widgets
-            .iter()
-            .any(|w| w["enabled"] != false && w["key"].as_str().is_some_and(acc_overlay::hud::is_cockpit))
-    });
-    if !enabled {
-        return [None, None];
-    }
+fn bindings(profile: &Value) -> Result<Bindings, String> {
     if let Some(keys) = profile.get("pageBindings") {
-        return serde_json::from_value(keys.clone()).unwrap_or_default();
+        return serde_json::from_value(keys.clone()).map_err(|_| "Некорректная кнопка листания".into());
     }
-    ["PageUp", "PageDown"].map(|key| Some(Binding::Keyboard(key.into())))
+    Ok(["PageUp", "PageDown"].map(|key| Some(Binding::Keyboard(key.into()))))
 }
 
 fn down(key: i32) -> bool {
     unsafe { GetAsyncKeyState(key) < 0 }
 }
 
-pub fn start(shared: Shared, main: isize) {
+pub fn start(app: AppHandle, shared: Shared, main: isize) {
     // Device enumeration and drivers must never stall telemetry or the drawing thread.
     thread::spawn(move || {
         let mut previous = None;
-        let mut bound: Bindings = [None, None];
-        let mut held = [true; 2];
+        let mut bound = Vec::<Route>::new();
+        let mut held = Vec::new();
+        let mut wheels = Vec::<String>::new();
         let mut input = None;
         let mut devices: Vec<Controller> = Vec::new();
         let mut next_scan = Instant::now();
@@ -254,17 +283,24 @@ pub fn start(shared: Shared, main: isize) {
                 {
                     s.capture = None;
                 }
-                let game = foreground != 0 && foreground == s.game.hwnd && !s.editing && !s.demo && s.hud_enabled;
+                let game = foreground != 0 && foreground == s.game.hwnd && !s.editing && !s.demo;
                 (game, s.capture.is_some(), s.render_profile.clone())
             };
             if let Some(profile) = profile.filter(|v| previous.as_ref().is_none_or(|old| !Arc::ptr_eq(v, old))) {
-                bound = bindings(&profile);
+                bound = routes(&profile).unwrap_or_else(|message| {
+                    shared.lock().unwrap().notice = message;
+                    Vec::new()
+                });
+                wheels = bound.iter().filter_map(|r| match &r.binding {
+                    Binding::Wheel(b) => Some(b.device.clone()),
+                    _ => None,
+                }).collect();
                 previous = Some(profile);
-                held = [true; 2];
+                held = vec![true; bound.len()];
             }
-            let mut turns = 0;
-            for (i, binding) in bound.iter().enumerate() {
-                let Some(Binding::Keyboard(key)) = binding else {
+            let mut pressed_routes = Vec::new();
+            for (i, route) in bound.iter().enumerate() {
+                let Binding::Keyboard(key) = &route.binding else {
                     continue;
                 };
                 let Some((vk, modifiers)) = keyboard(key) else { continue };
@@ -276,20 +312,16 @@ pub fn start(shared: Shared, main: isize) {
                     && !down(VK_LWIN.0 as i32)
                     && !down(VK_RWIN.0 as i32)
                 {
-                    turns += if i == 0 { -1 } else { 1 };
+                    pressed_routes.push(route);
                 }
                 held[i] = pressed;
             }
-            let wheels = bound.each_ref().map(|b| match b {
-                Some(Binding::Wheel(v)) => Some(v.device.as_str()),
-                _ => None,
-            });
-            let poll = capture || ((game || foreground == main) && wheels.iter().any(Option::is_some));
+            let poll = capture || ((game || foreground == main) && !wheels.is_empty());
             if poll {
                 if !capture {
-                    devices.retain(|d| wheels.contains(&Some(d.id.as_str())));
+                    devices.retain(|d| wheels.contains(&d.id));
                 }
-                let missing = wheels.iter().flatten().any(|id| !devices.iter().any(|d| d.id == *id));
+                let missing = wheels.iter().any(|id| !devices.iter().any(|d| d.id == *id));
                 if (capture || missing) && Instant::now() >= next_scan {
                     next_scan = Instant::now() + Duration::from_secs(2);
                     let result = (|| {
@@ -299,7 +331,7 @@ pub fn start(shared: Shared, main: isize) {
                         let wanted = if capture {
                             Vec::new()
                         } else {
-                            wheels.into_iter().flatten().collect()
+                            wheels.iter().map(String::as_str).collect()
                         };
                         scan(input.as_ref().unwrap(), main, &mut devices, &wanted)
                     })();
@@ -323,9 +355,9 @@ pub fn start(shared: Shared, main: isize) {
                                 let _ = channel.send(Ok(Button { device: device.id.clone(), name: device.name.clone(), button }));
                             }
                         } else {
-                            for (i, b) in bound.iter().enumerate() {
-                                if matches!(b, Some(Binding::Wheel(v)) if device.id == v.device && button == v.button) {
-                                    turns += if i == 0 { -1 } else { 1 };
+                            for route in &bound {
+                                if matches!(&route.binding, Binding::Wheel(v) if device.id == v.device && button == v.button) {
+                                    pressed_routes.push(route);
                                 }
                             }
                         }
@@ -337,11 +369,13 @@ pub fn start(shared: Shared, main: isize) {
                 input = None;
                 next_scan = Instant::now();
             }
-            if turns != 0 {
-                shared.lock().unwrap().turn_page(turns);
+            for route in pressed_routes {
+                if let Err(message) = dispatch(&app, route, game) {
+                    shared.lock().unwrap().notice = message;
+                }
             }
             thread::sleep(Duration::from_millis(
-                if poll || (game && bound.iter().any(Option::is_some)) {
+                if poll || (game && !bound.is_empty()) {
                     8
                 } else {
                     80
@@ -409,7 +443,7 @@ mod tests {
         let profile = json!({"activeLayoutId":"a","layouts":{"a":{"extras":[
             {"key":"dash-vector","options":{"page":2}}
         ]}}});
-        assert!(bindings(&profile).iter().all(Option::is_some));
+        assert!(bindings(&profile).unwrap().iter().all(Option::is_some));
         s.set_profile(Some(profile.clone()));
         s.turn_page(-1);
         assert_eq!(s.page_offset, 4);

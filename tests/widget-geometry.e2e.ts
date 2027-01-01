@@ -1,0 +1,108 @@
+import { expect, test, type Page } from '@playwright/test'
+
+async function open(page: Page) {
+  await page.goto('/')
+  await page.getByRole('button', { name: 'Мобильные устройства' }).click()
+  await page.getByRole('button', { name: 'Открыть раскладки' }).click()
+  await page.getByRole('button', { name: 'Открыть редактор' }).click()
+  await expect(page.locator('.hud-item.selected img[aria-busy=false]')).toBeVisible({ timeout: 20_000 })
+}
+
+test('точный размер, свободный край и блокировка сохраняются в мобильном профиле', async ({ page }) => {
+  await open(page)
+  const field = (name: string) => page.getByRole('spinbutton', { name, exact: true })
+  const enter = async (name: string, value: string) => {
+    await field(name).fill(value)
+    await field(name).press('Enter')
+  }
+  const widget = page.locator('.hud-item.selected')
+  const grip = widget.locator('[data-grip=e]')
+  await expect(field('Ширина')).toHaveValue('960')
+  const proportions = page.getByRole('checkbox', { name: 'Сохранять пропорции' })
+  await expect(proportions).not.toBeChecked()
+  await proportions.check()
+  await enter('Масштаб, %', '320')
+  await expect(field('Масштаб, %')).toHaveValue('320')
+  await expect(grip).toHaveCount(0)
+  await page.getByRole('checkbox', { name: 'Сохранять пропорции' }).uncheck()
+  await enter('Ширина', '350')
+  await enter('Высота', '120')
+  await enter('X', '40')
+  await enter('Y', '42')
+  const handle = (await grip.boundingBox())!
+  const canvas = (await page.locator('.editor-canvas').boundingBox())!
+  await page.mouse.move(handle.x + handle.width / 2, handle.y + handle.height / 2)
+  await page.mouse.down()
+  await page.mouse.move(handle.x + handle.width / 2 + canvas.width / 24, handle.y + handle.height / 2)
+  await page.mouse.up()
+  expect(Number(await field('Ширина').inputValue())).toBeCloseTo(390, 1)
+  await expect(field('Высота')).toHaveValue('120')
+  await page.getByRole('button', { name: 'Во всю ширину' }).click()
+  await expect(field('Ширина')).toHaveValue('960')
+  await expect(field('Высота')).toHaveValue('120')
+  await page.getByRole('checkbox', { name: 'Закрепить виджет' }).check()
+  await expect(grip).toHaveCount(0)
+  await expect(field('Ширина')).toBeDisabled()
+  await widget.focus()
+  await page.keyboard.press('Shift+ArrowUp')
+  await expect(field('Y')).toHaveValue('42')
+  await page.getByRole('button', { name: 'Сохранить', exact: true }).click()
+  const image = page.locator('.mobile .scene-image[aria-busy=false]')
+  await expect(image).toBeVisible()
+  const regions = JSON.parse((await image.getAttribute('data-geometry'))!)
+  expect(regions[0].width).toBeCloseTo(960, 0)
+  expect(regions[0].height).toBeCloseTo(120, 0)
+  expect(regions[0].y).toBeCloseTo(42, 0)
+  await open(page)
+  await expect(field('Высота')).toHaveValue('120')
+  await expect(field('Y')).toHaveValue('42')
+  await page.getByRole('checkbox', { name: 'Закрепить виджет' }).uncheck()
+  await page.getByRole('button', { name: 'На весь экран' }).click()
+  await expect(field('Высота')).toHaveValue('432')
+  await page.getByRole('checkbox', { name: 'Сохранять пропорции' }).check()
+  await expect(grip).toHaveCount(0)
+})
+
+test('вырез меняет доступную область и сохраняет защиту при выборе полного экрана', async ({ page }) => {
+  await open(page)
+  await page.evaluate(async () => {
+    const { mobileStatus } = await import('/src/mobile.ts')
+    mobileStatus.value = { ...mobileStatus.value, connected: {
+      id: 'preview', name: 'Preview', transport: 'tcp', width: 960, height: 432, safe: [40, 0, 0, 0],
+      hz: 60, bytesPerSecond: 1024,
+    } }
+  })
+  await expect(page.locator('.cutout-mask')).toBeVisible()
+  const width = page.getByRole('spinbutton', { name: 'Ширина', exact: true })
+  await page.getByRole('button', { name: 'На весь экран' }).click()
+  await expect(width).toHaveValue('920')
+  await page.getByRole('checkbox', { name: 'До краёв' }).check()
+  await expect(width).toHaveValue('960')
+  const protect = page.getByRole('checkbox', { name: 'Обходить вырез камеры' })
+  await expect(protect).toBeChecked()
+  await protect.uncheck()
+  await expect(page.locator('.cutout-mask')).toBeVisible()
+  await expect(width).toHaveValue('960')
+  await expect(page.locator('.hud-item.selected img[aria-busy=false]')).toBeVisible()
+})
+
+test.describe('английский интерфейс редактора', () => {
+  test.use({ locale: 'en-US' })
+  test('размеры, положение и вырез доступны через подписи элементов', async ({ page }) => {
+    await page.goto('/')
+    for (const name of ['Mobile devices', 'Open layouts', 'Open editor'])
+      await page.getByRole('button', { name, exact: true }).click()
+    await page.getByRole('checkbox', { name: 'Edge to edge' }).check()
+    await expect(page.getByRole('checkbox', { name: 'Avoid camera cutout' })).toBeChecked()
+    await page.getByRole('checkbox', { name: 'Keep proportions' }).check()
+    const slider = page.getByRole('slider', { name: 'Size', exact: true })
+    await slider.press('End')
+    const width = page.getByRole('spinbutton', { name: 'Width', exact: true })
+    await expect(width).toHaveValue('960')
+    await expect(page.getByRole('checkbox', { name: 'Keep proportions' })).toBeChecked()
+    await page.getByRole('button', { name: 'Full screen' }).click()
+    await expect(page.getByRole('spinbutton', { name: 'Height', exact: true })).toHaveValue('432')
+    await page.getByRole('checkbox', { name: 'Lock widget' }).check()
+    await expect(width).toBeDisabled()
+  })
+})

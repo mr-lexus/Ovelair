@@ -3,7 +3,7 @@ import { expect, test } from '@playwright/test'
 test.beforeEach(async ({ page }) => {
   await page.goto('/')
   await page.getByRole('button', { name: 'Панели', exact: true }).click()
-  await expect(page.locator('.catalog-card img[aria-busy=false]')).toHaveCount(33, { timeout: 20000 })
+  await expect(page.locator('.catalog-card img[aria-busy=false]')).toHaveCount(38, { timeout: 20000 })
   await page.getByLabel('Стиль шаблона').selectOption('cockpit')
 })
 

@@ -1,0 +1,26 @@
+{
+  "timing": {
+    "name": "Хронометраж",
+    "extras": [
+      { "type": "extra", "id": "session", "key": "session-info", "at": { "x": 0.5, "y": 0 }, "frame": { "width": 1, "height": 0.22 }, "options": { "view": "strip", "showTitle": false } },
+      { "type": "extra", "id": "standings", "key": "leaderboard", "at": { "x": 0, "y": 1 }, "frame": { "width": 0.496, "height": 0.765 }, "options": { "scope": "around", "rows": 10 } },
+      { "type": "extra", "id": "history", "key": "lap-history", "at": { "x": 1, "y": 1 }, "frame": { "width": 0.496, "height": 0.765 }, "options": { "rows": 10, "showConsistency": false } }
+    ]
+  },
+  "conditions": {
+    "name": "Условия",
+    "extras": [
+      { "type": "extra", "id": "weather", "key": "weather-pro", "at": { "x": 0.5, "y": 0 }, "frame": { "width": 1, "height": 0.39 }, "options": { "view": "strip" } },
+      { "type": "extra", "id": "track", "key": "track-info", "at": { "x": 0, "y": 1 }, "frame": { "width": 0.538, "height": 0.595 }, "options": {} },
+      { "type": "extra", "id": "tyres", "key": "tyre-monitor", "at": { "x": 1, "y": 1 }, "frame": { "width": 0.454, "height": 0.595 }, "options": {} }
+    ]
+  },
+  "strategy": {
+    "name": "Стратегия",
+    "extras": [
+      { "type": "extra", "id": "plan", "key": "race-strategy", "at": { "x": 0.5, "y": 0 }, "frame": { "width": 1, "height": 0.63 }, "options": {} },
+      { "type": "extra", "id": "stint", "key": "stint-time", "at": { "x": 0, "y": 1 }, "frame": { "width": 0.496, "height": 0.355 }, "options": {} },
+      { "type": "extra", "id": "pit", "key": "pit-time", "at": { "x": 1, "y": 1 }, "frame": { "width": 0.496, "height": 0.355 }, "options": {} }
+    ]
+  }
+}

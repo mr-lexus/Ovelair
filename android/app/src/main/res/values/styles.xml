@@ -1,0 +1,15 @@
+<resources>
+    <style name="Ovelair" parent="@android:style/Theme.Material.NoActionBar">
+        <item name="android:windowBackground">#0B0E13</item>
+        <item name="android:colorAccent">#C7F464</item>
+        <item name="android:alertDialogTheme">@style/OvelairDialog</item>
+    </style>
+    <style name="OvelairDialog" parent="@android:style/Theme.Material.Dialog.Alert">
+        <item name="android:colorAccent">#C7F464</item>
+        <item name="android:colorBackground">#171D26</item>
+        <item name="android:textColorPrimary">#F6F8FC</item>
+        <item name="android:windowBackground">@drawable/dialog</item>
+        <item name="android:windowMinWidthMajor">72%</item>
+        <item name="android:windowMinWidthMinor">94%</item>
+    </style>
+</resources>

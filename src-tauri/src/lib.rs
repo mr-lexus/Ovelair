@@ -1,1 +1,1 @@
-pub mod hud;
+pub use hud_core as hud;

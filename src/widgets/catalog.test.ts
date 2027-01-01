@@ -75,11 +75,48 @@ describe('каталог Ovelair', () => {
     resetAppearance(panel)
     expect(panel).toEqual({ panelStyle: 'lcd' })
   })
-  it('регистрирует 77 уникальных виджетов с валидными настройками', () => {
-    expect(catalog).toHaveLength(77)
+  it('регистрирует 99 уникальных виджетов с валидными настройками', () => {
+    expect(catalog).toHaveLength(99)
     expect(widgetByKey.size).toBe(catalog.length)
     for (const entry of catalog) {
       expect(validateWidgetOptions(entry.key, widgetDefaults(entry.key))).toBe(true)
+    }
+  })
+
+  it('сохраняет параметры таблиц и гоночных приборов в конструкторе', () => {
+    const keys = [
+      'leaderboard', 'relative', 'battle', 'track-info', 'session-info', 'weather-pro', 'lap-history',
+      'race-strategy', 'best-sectors', 'consistency', 'position-change', 'race-pace', 'tyre-monitor',
+      'fuel-per-lap', 'stint-time', 'pit-time', 'lap-comparison',
+    ]
+    for (const key of keys) {
+      const panel = newDashboard('dash-custom')
+      expect(addDashboardCell(panel, key), key).toBeTruthy()
+      const cell = panel.cells[0]
+      for (const setting of widgetByKey.get(key)!.settings) {
+        cell.options[setting.key] = setting.type === 'boolean' ? !setting.default
+          : setting.type === 'number' ? setting.min : setting.choices.at(-1)!.value
+      }
+      expect(validDashboard(JSON.parse(JSON.stringify(panel))), key).toBe(true)
+    }
+    expect(validateWidgetOptions('tyre-monitor', { lowPsi: 27, highPsi: 26 })).toBe(false)
+    expect(validateWidgetOptions('leaderboard', { scope: 'invalid' })).toBe(false)
+    expect(validateWidgetOptions('lap-history', { rows: 0 })).toBe(false)
+    expect(validateWidgetOptions('weather-pro', { minutes: 11 })).toBe(false)
+  })
+
+  it('показывает в примерах AC и ACC разные порядки по месту и по трассе', () => {
+    const frame = demoData(2000)
+    for (const data of [frame, acPreview(frame)]) {
+      const race = data.sample!.race!
+      const player = race.standings.find(d => d.player)!
+      const next = race.standings.filter(d => (d.relativeM ?? 0) > 0)
+        .sort((a, b) => a.relativeM! - b.relativeM!)[0]
+      expect(next.lapDiff).toBe(-1)
+      expect(next.position).toBeGreaterThan(player.position!)
+      expect(player.lastLapMs).toBe(race.history.at(-1)?.timeMs)
+      expect(race.history.some(l => l.valid === false)).toBe(true)
+      expect(race.weather.at(-1)?.ageSec).toBe(0)
     }
   })
 
@@ -105,7 +142,7 @@ describe('каталог Ovelair', () => {
     expect(demoData(0).sample?.excessSteeringPct).toBeNull()
   })
 
-  it('предлагает в конструкторе только данные машины', () => {
+  it('предлагает в конструкторе приборы и адаптивные гоночные данные', () => {
     const panel = newDashboard('dash-custom')
     const fields = dashboardWidgets.map(entry => entry.key)
     for (const key of [
@@ -119,9 +156,9 @@ describe('каталог Ovelair', () => {
     expect(addDashboardCell(panel, 'fuel')).toBeTruthy()
   })
 
-  it('создаёт 9 приборок, 23 сетки и пустую панель с переводами и без пересечений', () => {
+  it('создаёт 9 приборок, 28 сеток и пустую панель с переводами и без пересечений', () => {
     const panels = catalog.filter(entry => entry.category === 'Панели')
-    expect(panels).toHaveLength(33)
+    expect(panels).toHaveLength(38)
     expect(panels.filter(entry => entry.cockpit)).toHaveLength(9)
     for (const { key, title, description, cockpit } of panels) {
       expect(en).toHaveProperty(title)

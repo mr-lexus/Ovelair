@@ -45,6 +45,7 @@
 .console-nav svg { width: 18px; height: 18px; flex: none; }
 .console-nav button.active { background: #30271e; border-color: #7c5931; color: #ffca85; }
 .console-nav button:not(.active):hover { background: var(--chrome-field); border-color: var(--border); }
+.shell button.pairing-alert { margin-bottom: 12px; color: var(--lime); border-color: var(--lime); overflow-wrap: anywhere; max-width: 100%; }
 .console-game { display: grid; gap: 5px; padding: 12px 8px 0; border-top: 1px solid var(--border); }
 .console-game strong { color: var(--lime); font: 700 15px 'Bahnschrift', 'Segoe UI', sans-serif; letter-spacing: .09em; }
 .console-game span { color: var(--muted); font-size: 11px; line-height: 1.4; }
@@ -93,6 +94,8 @@
 .cockpit-options { max-width: 750px; margin: 10px auto 0; }
 .cockpit-options .helper { text-align: center; margin: 8px 0; }
 .cockpit-options .widget-inspector { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px 22px; border: 1px solid var(--border); }
+/* Give the shift threshold a full row so the two lamp palettes stay side by side. */
+.cockpit-options .widget-inspector > label:last-of-type { grid-column: 1 / -1; }
 .cockpit-options label { display: flex; align-items: center; gap: 6px; font-size: 13px; }
 .cockpit-options input[type=range] { flex: 1; width: 0; }
 .cockpit-options input { accent-color: var(--lime); }
@@ -204,6 +207,7 @@ button.catalog-preview-button:focus-visible { outline-offset: -3px; }
   inset: 62px calc(var(--editor-right) + 12px) 12px calc(var(--editor-left) + 12px);
 }
 .offline-editor .editor-canvas { --preview-scale: .78; border-radius: 2px; }
+.mobile-editor .editor-canvas { border: 0; outline: 1px solid var(--border); }
 .offline-editor:has(.builder-stage) .toolbox .tools-body { opacity: .65; }
 .builder-stage {
   position: absolute;
@@ -239,7 +243,7 @@ button.catalog-preview-button:focus-visible { outline-offset: -3px; }
 @media (max-width: 640px) {
   .shell { --rail: 0px; grid-template-columns: 1fr; }
   .console-nav { position: static; height: auto; border-right: 0; border-bottom: 1px solid var(--border); padding: 5px; }
-  .console-nav nav { grid-template-columns: repeat(5, minmax(0, 1fr)); }
+  .console-nav nav { grid-template-columns: repeat(3, minmax(0, 1fr)); }
   .console-nav button { justify-content: center; font-size: 11px; }
   .console-game, .console-nav svg { display: none; }
   .shell .dashboard { grid-template-columns: 1fr; }

@@ -1,5 +1,5 @@
 use super::super::{Data, Scene, Widget, graphics::Painter};
-use windows::core::Result;
+use crate::DrawResult as Result;
 
 pub(super) fn draw(
     p: &mut Painter,

@@ -3,6 +3,8 @@ import { catalog, type CatalogEntry, type WidgetSetting } from './catalog'
 
 // AC and ACC share saved field IDs and layout options. Only change the presentation.
 const overrides: Record<string, Pick<CatalogEntry, 'description'> & { title?: string }> = {
+  'leaderboard': { description: 'В AC для таблицы с именами и временами нужен модуль Ovelair.' },
+  'weather-pro': { description: 'Температура воздуха и асфальта за выбранный период, сцепление и ветер.' },
   'coolant': { title: 'Температура воздуха', description: 'AC передаёт температуру окружающего воздуха. Температура охлаждающей жидкости недоступна.' },
   'brake-life': { title: 'Пик температуры тормозов', description: 'Максимальная температура каждого тормоза за круг или за сессию. AC не передаёт толщину колодок и дисков.' },
   'tyre-sets': { title: 'Состав шин', description: 'Состав шин и номер круга с выезда из боксов или подключения.' },
@@ -34,6 +36,7 @@ const overrides: Record<string, Pick<CatalogEntry, 'description'> & { title?: st
 
 function settings(entry: CatalogEntry): readonly WidgetSetting[] {
   switch (entry.key) {
+    case 'weather-pro': return entry.settings.map(s => s.key === 'showWeather' ? { ...s, label: 'Скорость ветра' } : s)
     case 'coolant': return []
     case 'brake-life': return [{
       key: 'part', type: 'select', label: 'Период', default: 'pads',

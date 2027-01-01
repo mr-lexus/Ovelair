@@ -34,7 +34,7 @@ function accept(saved: Saved) {
   if (!saved.config && locale.value === 'en') next.layouts.default.name = 'Default'
   if (!native && (config.value.activeLayoutId !== next.activeLayoutId ||
     JSON.stringify(activeLayout(config.value).extras) !== JSON.stringify(activeLayout(next).extras))) {
-    frame.value = { ...frame.value, pageOffset: 0 }
+    frame.value = { ...frame.value, pageOffset: 0, pageOffsets: {} }
   }
   config.value = next
   revision.value = saved.revision
@@ -93,6 +93,7 @@ export async function demo(enabled: boolean) {
   if (native) return invoke('set_demo', { enabled })
   const f = initialFrame()
   f.pageOffset = frame.value.pageOffset
+  f.pageOffsets = frame.value.pageOffsets
   f.demo = enabled
   f.aspect = innerWidth / innerHeight
   f.viewportWidth = innerWidth
@@ -102,7 +103,9 @@ export async function demo(enabled: boolean) {
 }
 export async function turnPage(step: number) {
   if (native) return invoke('turn_dashboard', { step })
-  frame.value = { ...frame.value, pageOffset: nextPage(frame.value.pageOffset, step) }
+  const pageOffsets = Object.fromEntries(Object.entries(frame.value.pageOffsets ?? {})
+    .map(([id, offset]) => [id, nextPage(offset, step)]))
+  frame.value = { ...frame.value, pageOffset: nextPage(frame.value.pageOffset, step), pageOffsets }
 }
 export function saveSteeringLog() {
   return invoke<string>('save_steering_log')

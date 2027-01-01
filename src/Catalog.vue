@@ -10,7 +10,7 @@ import { demoData, previewData } from './widgets/demo'
 import type { HudTheme, Telemetry } from './model'
 import type { Units } from './widgets/telemetry-types'
 
-const props = defineProps<{ units: Units; disabled: boolean; addedKey: string; error: string; theme?: HudTheme; inline?: boolean; gallery?: boolean; layoutName?: string }>()
+const props = defineProps<{ units: Units; disabled: boolean; addedKey: string; error: string; theme?: HudTheme; inline?: boolean; gallery?: boolean; layoutName?: string; mobile?: boolean }>()
 const emit = defineEmits<{ add: [key: string, page?: number]; customize: [key: string]; closed: [] }>()
 const query = ref('')
 const category = ref(props.gallery ? 'Панели' : '')
@@ -53,6 +53,7 @@ const panelSamples: Record<string, Telemetry> = {
   'dash-pit': { ...samples, sample: { ...samples.sample!, speedKmh: 59 } },
 }
 const visible = computed(() => [...displayWidgets.value.values()].filter((entry) =>
+  (!props.mobile || !['grid', 'gates', 'markers'].includes(entry.key)) &&
   (!style.value || (entry.cockpit ? 'cockpit' : entry.panelStyle ?? 'theme') === style.value) &&
   (!category.value || entry.category === category.value) &&
   query.value.toLowerCase().trim().split(/\s+/).every((term) =>
@@ -99,7 +100,8 @@ function closed() {
     <article v-for="entry in visible" :key="entry.key" class="catalog-card" :data-widget="entry.key">
       <button type="button" class="catalog-preview-button" :aria-label="vt(entry.title)"
         :disabled="inline && disabled" @click="inline ? emit('add', entry.key) : open(entry, $event)">
-        <WidgetPreview :widget-key="entry.key" :scale="gallery ? 2 : 1" :data="panelSamples[entry.key] ?? samples" :units="props.units" :theme="theme" />
+        <WidgetPreview thumbnail :widget-key="entry.key" :scale="!gallery && entry.key.startsWith('dash-') ? .65 : 1"
+          :data="panelSamples[entry.key] ?? samples" :units="props.units" :theme="theme" />
         <span class="catalog-card-caption"><strong>{{ vt(entry.title) }}</strong><small v-if="gallery">{{ styleName(entry) }}</small><span v-else aria-hidden="true">{{ inline ? '+' : '↗' }}</span></span>
       </button>
       <div v-if="gallery" class="gallery-actions">

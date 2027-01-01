@@ -1,12 +1,12 @@
 <script setup lang="ts">
-import { vt, translatedError } from './i18n'
-import { computed, ref, nextTick, onMounted, onBeforeUnmount } from 'vue'
+import { hudLanguage, vt, translatedError } from './i18n'
+import { computed, provide, ref, nextTick, onMounted, onBeforeUnmount, watch } from 'vue'
 import {
   config,
   revision,
   frame,
   persist,
-  closeEditor,
+  closeEditor as closeDesktopEditor,
   action,
   error,
 } from './bridge'
@@ -41,11 +41,20 @@ import { isCockpit, overviewPage, widgetByKey } from './widgets/catalog'
 import Catalog from './Catalog.vue'
 import WidgetPreview from './WidgetPreview.vue'
 import { guideHelp } from './guide-help'
-const props = defineProps<{ offline?: boolean; initial?: string; templateKey?: string }>()
+import { editorConfig, mobileProfile, withLayout } from './mobile-model'
+import { mobileEditing, mobileSaved, mobileStatus, previewMobile, saveMobile, screen } from './mobile'
+import { place, widgetBox, type Metrics } from './widget-geometry'
+const props = defineProps<{ offline?: boolean; initial?: string; templateKey?: string; mobile?: boolean }>()
 const canvas = ref<HTMLElement>()
-const draft = ref(copy(config.value)),
-  base = revision.value
+const metrics = ref<Metrics>()
+const snap = ref(true)
+const session = props.mobile ? mobileSaved.value : undefined
+const draft = ref(copy(session ? editorConfig(session.profile) : config.value)),
+  base = session?.revision ?? revision.value
 const hudLayout = computed(() => activeLayout(draft.value))
+const conflict = computed(() => props.mobile && mobileSaved.value?.revision !== base)
+const aspect = computed(() => props.mobile ? screen.value.width / screen.value.height : frame.value.aspect)
+const referenceWidth = computed(() => props.mobile ? screen.value.width : props.offline ? frame.value.viewportWidth ?? 1920 : undefined)
 const activeCar = frame.value.demo ? 'demo_gt3' : frame.value.telemetry.carModel
 const car = props.offline ? '' : activeCar
 const firstWidget = () => hudLayout.value.extras?.[0]?.id ||
@@ -78,6 +87,34 @@ const collapsed = ref(false)
 const objectDrawer = ref(false)
 const building = ref(!!props.templateKey)
 const buildHeading = ref<HTMLElement>()
+const previewError = ref('')
+let timer = 0
+let previewTask = Promise.resolve()
+if (props.mobile) {
+  provide(hudLanguage, computed(() => draft.value.locale!))
+  // Keep one in-flight request and coalesce drag/slider updates to the latest draft.
+  let pending = false
+  function schedule() {
+    if (busy.value || conflict.value || !mobileStatus.value.connected || timer) return
+    timer = window.setTimeout(() => {
+      previewTask = previewMobile(mobileProfile(draft.value))
+        .then(() => { previewError.value = '' })
+        .catch(e => { previewError.value = translatedError(e) })
+        .finally(() => {
+          timer = 0
+          if (pending) { pending = false; schedule() }
+        })
+    }, 80)
+  }
+  watch([hudLayout, () => mobileStatus.value.connected?.id, conflict], () => {
+    if (!mobileStatus.value.connected || conflict.value) {
+      clearTimeout(timer)
+      timer = 0
+      pending = false
+    } else if (timer) pending = true
+    else schedule()
+  }, { deep: true, immediate: true })
+}
 
 function showCatalog() {
   catalogOpen.value = true
@@ -199,10 +236,30 @@ function removeSelected() {
   select(wasGuide ? layout.value?.widgets[0]?.id ?? firstWidget() : firstWidget())
   if (wasGuide) section.value = 'calibration'
 }
+async function closeEditor() {
+  if (!props.mobile) return closeDesktopEditor()
+  if (busy.value) return
+  busy.value = true
+  clearTimeout(timer)
+  await previewTask
+  try { await previewMobile(null) } finally { mobileEditing.value = false }
+}
 async function save() {
   if (busy.value) return
   busy.value = true
   try {
+    if (props.mobile) {
+      const saveAsCopy = conflict.value
+      clearTimeout(timer)
+      timer = 0
+      await previewTask
+      const current = mobileSaved.value!
+      const profile = saveAsCopy ? withLayout(current.profile, hudLayout.value, hudLayout.value.name.slice(0, 55) + ' ' + vt('(копия)'))
+        : mobileProfile(draft.value)
+      await saveMobile(profile, saveAsCopy ? current.revision : base)
+      mobileEditing.value = false
+      return
+    }
     await persist(draft.value, base)
     await closeEditor()
   } finally {
@@ -236,6 +293,12 @@ function key(e: KeyboardEvent) {
   }
   if (deltas[e.key]) {
     e.preventDefault()
+    if (widget.value?.type === 'extra' && metrics.value) {
+      const box = widgetBox(widget.value, metrics.value)
+      const by = deltas[e.key]
+      place(widget.value, metrics.value, { x: box.x + by.x * width, y: box.y + by.y * height })
+      return
+    }
     drag(selected.value, deltas[e.key], handle.value)
   }
 }
@@ -243,15 +306,19 @@ onMounted(() => window.addEventListener('keydown', key))
 onBeforeUnmount(() => window.removeEventListener('keydown', key))
 </script>
 <template>
-  <div class="editor" :class="{ 'offline-editor': offline }">
+  <div class="editor" :class="{ 'offline-editor': offline, 'mobile-editor': mobile }">
     <div v-if="offline" class="editor-toolbar">
-      <button type="button" class="editor-back" @click="action(closeEditor)">← {{ vt('Мой HUD') }}</button>
+      <button type="button" class="editor-back" :disabled="busy" @click="action(closeEditor)">← {{ vt(mobile ? 'Мобильные устройства' : 'Мой HUD') }}</button>
       <h1>{{ hudLayout.name }}</h1>
+      <span v-if="mobile" class="helper">{{ screen.width }} × {{ screen.height }} · {{ vt(mobileStatus.connected ? 'Предпросмотр на телефоне' : 'Без подключения') }}</span>
       <button type="button" class="object-drawer-toggle" :aria-expanded="objectDrawer" @click="objectDrawer = !objectDrawer">{{ vt('Объекты') }}</button>
     </div>
-    <div class="editor-stage" :style="{ '--scene-aspect': frame.aspect }" v-show="!offline || !building">
+    <div class="editor-stage" :style="{ '--scene-aspect': aspect }" v-show="!offline || !building">
       <div ref="canvas" class="editor-canvas" :class="{ 'cockpit-surface': offline }">
-        <Scene :widgets="widgets" :data="demo" :reference-width="offline ? frame.viewportWidth ?? 1920 : undefined" :units="draft.units" :theme="hudLayout.theme"
+        <Scene :widgets="widgets" :data="demo" :reference-width="referenceWidth" :units="draft.units" :theme="hudLayout.theme" :mobile="mobile"
+          :reference-height="mobile ? screen.height : referenceWidth ? referenceWidth / aspect : undefined"
+          :safe="mobile ? screen.safe : undefined" :edge-to-edge="hudLayout.edgeToEdge" :protect-cutout="hudLayout.protectCutout !== false"
+          :snap="snap" @metrics="metrics = $event"
           :guide-grid="preset === 'grid' ? layout?.widgets : undefined"
           editing :selected="selected" @select="select" @move="drag" />
       </div>
@@ -264,6 +331,7 @@ onBeforeUnmount(() => window.removeEventListener('keydown', key))
           <button type="button" :aria-pressed="w.id === selected" @click="selectFromList(w.id)">
             {{ w.type === 'extra' ? widgetTitle(w.key) : w.type === 'assist' ? w.lamps.map(l => l.signal === 'tcActive' ? 'TC' : 'ABS').join(' + ') : vt('Ориентир') }}
             <small v-if="'enabled' in w && w.enabled === false">{{ vt('Скрыт') }}</small>
+            <small v-if="w.type === 'extra' && w.locked">{{ vt('Закреплён') }}</small>
           </button>
         </li>
       </ul>
@@ -275,13 +343,13 @@ onBeforeUnmount(() => window.removeEventListener('keydown', key))
         <h2 ref="buildHeading" tabindex="-1">{{ widget.dashboard ? vt('Конструктор панели') : widgetTitle(widget.key) }}</h2>
         <button type="button" @click="building = false">{{ vt('Вернуться к холсту') }}</button>
       </header>
-      <WidgetPreview class="builder-preview" :widget-key="widget.key" :sample-widget="widget"
+      <WidgetPreview class="builder-preview" :widget-key="widget.key" :sample-widget="{ ...widget, frame: undefined, scale: 1 }"
         :units="draft.units" :theme="hudLayout.theme" :data="demo" :scale="2" />
       <DashboardSettings v-if="widget.dashboard" :dashboard="widget.dashboard" :options="widget.options" :panel="widget" :theme="hudLayout.theme" :editor="true" />
       <div v-else class="cockpit-options">
         <CockpitPages :accent="widget.accent ?? widgetByKey.get(widget.key)!.cockpit!" :page="Number(widget.options.page ?? overviewPage)"
           @select="widget.options.page = $event" />
-        <p class="helper">{{ vt('Выбранная страница откроется при запуске. Кнопки листания можно назначить в настройках.') }}</p>
+        <p v-if="!mobile" class="helper">{{ vt('Выбранная страница откроется при запуске. Кнопки листания можно назначить в настройках.') }}</p>
         <WidgetSettings :widget="widget" :theme="hudLayout.theme"
           :preview-signal="previewSignal" @preview="previewSignal = $event" />
       </div>
@@ -290,7 +358,7 @@ onBeforeUnmount(() => window.removeEventListener('keydown', key))
       <header class="dialog-header"><h2>{{ vt('Каталог виджетов') }}</h2>
         <button type="button" class="icon-btn" :aria-label="vt('Закрыть каталог')" @click="catalogDialog?.close()">×</button>
       </header>
-      <Catalog v-if="catalogOpen" :units="draft.units" :disabled="busy" added-key="" :error="error"
+      <Catalog v-if="catalogOpen" :units="draft.units" :disabled="busy" :mobile="mobile" added-key="" :error="error"
         :theme="hudLayout.theme ?? 'classic'" inline @add="addFromCatalog" />
     </dialog>
     <aside class="toolbox" :class="{ opposite, collapsed }">
@@ -303,7 +371,7 @@ onBeforeUnmount(() => window.removeEventListener('keydown', key))
             :title="vt(collapsed ? 'Развернуть панель' : 'Свернуть панель')" :aria-label="vt(collapsed ? 'Развернуть панель' : 'Свернуть панель')">{{ collapsed ? '▾' : '▴' }}</button>
         </div>
       </header>
-      <nav v-show="!collapsed" class="inspector-tabs" :aria-label="vt('Параметры HUD')">
+      <nav v-if="!mobile" v-show="!collapsed" class="inspector-tabs" :aria-label="vt('Параметры HUD')">
         <button type="button" :aria-pressed="section === 'properties'" @click="section = 'properties'">{{ vt('Параметры') }}</button>
         <button type="button" :aria-pressed="section === 'calibration'" @click="section = 'calibration'; building = false">{{ vt('Калибровка') }}</button>
       </nav>
@@ -313,6 +381,11 @@ onBeforeUnmount(() => window.removeEventListener('keydown', key))
             <option value="gt90">GT 90</option><option value="classic">{{ vt('Классика') }}</option>
           </select>
         </label>
+        <template v-if="mobile && section === 'properties'">
+          <label><input type="checkbox" v-model="hudLayout.edgeToEdge" /> {{ vt('До краёв') }}</label>
+          <label v-if="hudLayout.edgeToEdge"><input type="checkbox" :checked="hudLayout.protectCutout !== false"
+            @change="hudLayout.protectCutout = ($event.target as HTMLInputElement).checked" /> {{ vt('Обходить вырез камеры') }}</label>
+        </template>
         <div v-if="!offline && section === 'properties'" class="live-object-controls">
           <button type="button" @click="showCatalog">{{ vt('Добавить виджет') }}</button>
           <select v-if="hudLayout.extras?.length" :aria-label="vt('Выбранный виджет')" :value="widget?.type === 'extra' ? selected : ''"
@@ -420,6 +493,7 @@ onBeforeUnmount(() => window.removeEventListener('keydown', key))
         <template v-if="(section === 'properties' && widget?.type !== 'guide') || (section === 'calibration' && widget?.type === 'guide')">
         <template v-if="widget?.type === 'extra'">
           <WidgetSettings v-if="!offline || !building || !isCockpit(widget.key)" :widget="widget" :key="widget.id" :theme="hudLayout.theme"
+            :metrics="!building ? metrics : undefined" v-model:snap="snap"
             :preview-signal="previewSignal" @preview="previewSignal = $event" />
             <button v-if="widget.dashboard" type="button" class="builder-launch" @click="openBuilder">{{ vt('Открыть конструктор') }}</button>
             <button v-else-if="offline && isCockpit(widget.key)" type="button" class="builder-launch" @click="openBuilder">{{ vt('Страницы панели') }}</button>
@@ -452,10 +526,11 @@ onBeforeUnmount(() => window.removeEventListener('keydown', key))
         <DashboardSettings v-if="!offline && building && widget?.type === 'extra' && widget.dashboard" :dashboard="widget.dashboard" :options="widget.options" :panel="widget" :theme="hudLayout.theme" />
         <p v-if="!widget && section === 'properties'" class="helper">{{ vt('Выберите объект на холсте или в списке.') }}</p>
       </div>
-      <p v-if="error" class="error" role="alert">{{ translatedError(error) }}</p>
+      <p v-if="conflict" class="warning" role="alert">{{ vt('Профиль обновлён на телефоне. Сохраните черновик как отдельную раскладку.') }}</p>
+      <p v-if="error || previewError" class="error" role="alert">{{ translatedError(error || previewError) }}</p>
       <footer>
         <button @click="action(closeEditor)" :disabled="busy">{{ vt('Отмена') }} <kbd>Esc</kbd></button>
-        <button class="primary" :disabled="busy" @click="action(save)">{{ vt('Сохранить') }}</button>
+        <button class="primary" :disabled="busy" @click="action(save)">{{ vt(conflict ? 'Сохранить копию' : 'Сохранить') }}</button>
       </footer>
     </aside>
   </div>

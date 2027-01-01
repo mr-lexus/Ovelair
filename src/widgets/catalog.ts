@@ -139,6 +139,7 @@ export function validateWidgetOptions(key: string, options: Options): boolean {
       typeof shiftAt === 'number' && Number.isInteger(shiftAt) && shiftAt >= 70 && shiftAt <= 100
   }
   if (key === 'brake-temp' && !brakeRanges.every(range => validPanelRange(range, brakeCellOptions(options)))) return false
+  if (key === 'tyre-monitor' && !tyreRanges.every(range => validPanelRange(range, options))) return false
   if (key.startsWith('dash-') && options.panelStyle !== undefined &&
       !panelStyles.some(style => style.value === options.panelStyle)) return false
   return (widgetByKey.get(key)?.settings ?? []).every((setting) => {

@@ -11,8 +11,52 @@ export type TrackPath = { id: number; points: TrackPoint[] }
 export type RadarCar = TrackPoint & { id: number }
 export type MapCar = RadarCar & { player: boolean }
 export type Corners = [number | null, number | null, number | null, number | null]
+type Sectors = [number | null, number | null, number | null]
+export type RaceData = {
+  trackName: string | null
+  trackLengthM: number | null
+  sessionType: string | null
+  totalLaps: number | null
+  remainingLaps: number | null
+  sessionBestMs: number | null
+  positionChange: number | null
+  stintMs: number | null
+  pitMs: number | null
+  fuelToFinish: number | null
+  fuelToAdd: number | null
+  tankCapacityLiters: number | null
+  estimatedLaps: number | null
+  averageLapMs: number | null
+  consistencyMs: number | null
+  bestSectorsMs: Sectors
+  history: {
+    lap: number
+    timeMs: number | null
+    sectorsMs: Sectors
+    valid: boolean | null
+    fuelLiters: number | null
+    position: number | null
+  }[]
+  weather: { ageSec: number; airTempC: number | null; roadTempC: number | null }[]
+  standings: {
+    id: number
+    player: boolean
+    name: string | null
+    number: number | null
+    position: number | null
+    laps: number | null
+    lastLapMs: number | null
+    bestLapMs: number | null
+    inPit: boolean | null
+    gapMs: number | null
+    lapDiff: number | null
+    relativeM: number | null
+    relativeMs: number | null
+  }[]
+}
 
 export type Metrics = {
+  race?: RaceData | null
   ac?: {
     udp: boolean
     plugin: boolean

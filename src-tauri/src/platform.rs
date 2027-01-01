@@ -121,25 +121,26 @@ pub struct Game {
     pub simulator: Option<Simulator>,
 }
 
+pub fn window_path(hwnd: isize) -> Option<String> {
+    let mut pid = 0;
+    unsafe { GetWindowThreadProcessId(hwnd as HWND, &mut pid) };
+    let process = unsafe { OpenProcess(PROCESS_QUERY_LIMITED_INFORMATION, 0, pid) };
+    if process.is_null() {
+        return None;
+    }
+    let mut buf = [0u16; 1024];
+    let mut len = buf.len() as u32;
+    let ok = unsafe { QueryFullProcessImageNameW(process, 0, buf.as_mut_ptr(), &mut len) };
+    unsafe { CloseHandle(process) };
+    (ok != 0).then(|| String::from_utf16_lossy(&buf[..len as usize]))
+}
+
 impl Game {
     fn from_window(hwnd: HWND) -> Option<Self> {
         if unsafe { IsWindowVisible(hwnd) } == 0 {
             return None;
         }
-        let mut pid = 0;
-        unsafe { GetWindowThreadProcessId(hwnd, &mut pid) };
-        let process = unsafe { OpenProcess(PROCESS_QUERY_LIMITED_INFORMATION, 0, pid) };
-        if process.is_null() {
-            return None;
-        }
-        let mut buf = [0u16; 1024];
-        let mut len = buf.len() as u32;
-        let ok = unsafe { QueryFullProcessImageNameW(process, 0, buf.as_mut_ptr(), &mut len) };
-        unsafe { CloseHandle(process) };
-        if ok == 0 {
-            return None;
-        }
-        let path = String::from_utf16_lossy(&buf[..len as usize]);
+        let path = window_path(hwnd as isize)?;
         let name = path.rsplit('\\').next()?;
         let simulator = if name.eq_ignore_ascii_case("AC2-Win64-Shipping.exe") {
             Simulator::Competizione

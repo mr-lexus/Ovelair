@@ -1,9 +1,10 @@
 mod cockpit;
 mod instruments;
 mod plots;
+mod race;
 use super::{CATALOG, Dashboard, Data, Scene, Widget, addons, graphics::*};
 use serde_json::Value;
-use windows::core::Result;
+use crate::DrawResult as Result;
 
 fn opt<'a>(key: &str, options: &'a Value, name: &str) -> &'a Value {
     options
@@ -27,6 +28,7 @@ fn header(key: &str, opts: &Value) -> f32 {
 }
 fn natural(key: &str, opts: &Value) -> (f32, f32) {
     let (w, h) = match key {
+        key if race::supports(key) => race::size(key, opts),
         "tach-dial" | "speed-dial" => (176., 158.),
         "control-pad" => (196., 164.),
         "understeer" => {
@@ -135,6 +137,7 @@ fn caption<'a>(scene: &Scene, w: &'a Widget, ac: bool) -> &'a str {
         "speed-dial" => "Спидометр",
         "control-pad" => "Тренажёр",
         "intervals" => "Интервалы",
+        "lap-comparison" => "Разница с лучшим",
         "pedals" => "Педали",
         "steering" => "Руль",
         "pressure" => "Давление",
@@ -574,6 +577,7 @@ impl Content<'_> {
         let ink = self.ink;
         let reading = |p: &mut Painter, v: String, u: &str, c| self.reading(p, &v, self.tr(u), c);
         match key {
+            key if race::supports(key) => self.race_draw(p)?,
             "tach-dial" | "speed-dial" => self.dial(p)?,
             "control-pad" => self.control_pad(p)?,
             "steering-force" => self.excess_steering_gauge(p)?,
@@ -1035,6 +1039,9 @@ impl Content<'_> {
                 }
             }
             "conditions" => {
+                if self.w >= 350. && self.w >= self.body_h * 3. {
+                    return self.weather_strip(p);
+                }
                 for (i, (k, name)) in [("airTempC", "Воздух"), ("roadTempC", "Асфальт")]
                     .iter()
                     .enumerate()
@@ -1092,6 +1099,52 @@ impl Content<'_> {
         Ok(())
     }
 }
+impl Content<'_> {
+    fn weather_strip(&self, p: &mut Painter) -> Result<()> {
+        let units = self.opts["showUnits"] != false;
+        let labels = self.opts["labels"] != false;
+        let details = self.opts["showDetail"] != false;
+        let column = (self.w - 12.) / if details { 4. } else { 2. };
+        let y = self.body_center();
+        let mut field = |i: usize, title: &str, value: &str| -> Result<()> {
+            let x = 6. + column * i as f32;
+            if i != 0 {
+                p.rect(x, y - 22., 1., 44., TRACK);
+            }
+            if labels {
+                p.text(self.tr(title), x + 3., y - 24., column - 6., 16., 12., self.muted, false, true)?;
+            }
+            p.text(value, x + 4., y - if labels { 7. } else { 16. },
+                column - 8., 32., 24., self.ink, true, true)
+        };
+        for (i, (key, title)) in [("airTempC", "Воздух"), ("roadTempC", "Асфальт")].iter().enumerate() {
+            let mut value = self.temperature(self.num(key));
+            if units && self.num(key).is_some() {
+                value.push_str(self.temp_unit());
+            }
+            field(i, title, &value)?;
+        }
+        if details {
+            if self.is_ac() {
+                let mut grip = self.number("gripPct", 1);
+                let mut wind = self.number("windMs", 1);
+                if units && self.num("gripPct").is_some() { grip.push('%'); }
+                if units && self.num("windMs").is_some() { wind.push(' '); wind.push_str(self.tr("м/с")); }
+                field(2, "Сцепление", &grip)?;
+                field(3, "Ветер", &wind)?;
+            } else {
+                let grip = match self.s()["grip"].as_str() {
+                    Some("Оптимальное сцепление") => "Оптимально",
+                    value => value.unwrap_or("—"),
+                };
+                field(2, "Сцепление", self.tr(grip))?;
+                field(3, "Дождь", self.tr(self.s()["rain"].as_str().unwrap_or("—")))?;
+            }
+        }
+        Ok(())
+    }
+}
+
 fn clock_time(seconds: u64) -> String {
     let m = seconds / 60 % 60;
     let s = seconds % 60;
@@ -1128,14 +1181,25 @@ pub(super) fn draw(
     data: &Data,
     width: f32,
     height: f32,
+    insets: [f32; 4],
 ) -> Result<bool> {
+    let [left, top, right, bottom] = insets;
+    let (ox, oy, scale) = p.origin;
+    let (inner_w, inner_h) = (width - left - right, height - top - bottom);
     if super::is_cockpit(&w.key) {
+        let (bw, bh) = cockpit::SIZE;
+        if width > bw + 0.01 || height > bh + 0.01 {
+            p.rounded(0., 0., width, height, 13., 0x090d12);
+            p.transform(ox + (left + (inner_w - bw) * 0.5) * scale,
+                oy + (top + (inner_h - bh) * 0.5) * scale, scale);
+        }
         cockpit::draw(p, scene, w, data)?;
         return Ok(true);
     }
     let style = w.options["panelStyle"].as_str().unwrap_or("theme");
     p.lcd = style == "lcd";
-    let result = draw_field(p, scene, w, data, width, height, None);
+    p.transform(ox + left * scale, oy + top * scale, scale);
+    let result = draw_field(p, scene, w, data, inner_w, inner_h, None, insets);
     p.lcd = false;
     result
 }
@@ -1147,6 +1211,7 @@ fn draw_field(
     width: f32,
     height: f32,
     parent_style: Option<&str>,
+    insets: [f32; 4],
 ) -> Result<bool> {
     let embedded = parent_style.is_some();
     if w.key == "understeer" {
@@ -1276,6 +1341,10 @@ fn draw_field(
         return Ok(false);
     }
     if alpha > 0. {
+        let [left, top, right, bottom] = insets;
+        let (ox, oy, scale) = p.origin;
+        let (width, height) = (width + left + right, height + top + bottom);
+        p.transform(ox - left * scale, oy - top * scale, scale);
         let inset = if stealth && embedded { 1. } else { 0. };
         p.opacity = alpha;
         p.rounded(
@@ -1299,6 +1368,7 @@ fn draw_field(
         if h == 0. && !embedded && !gear && !stealth && !w.accent.is_null() {
             p.rounded(1., height / 2. - 10., 3., 20., 1.5, accent);
         }
+        p.transform(ox, oy, scale);
     }
     if h > 0. {
         let start = if embedded || alpha <= 0. { 9. } else { 24. };
@@ -1343,7 +1413,10 @@ fn draw_field(
         }
     }
     if let Some(d) = &w.dashboard {
-        let (col, rows) = panel_grid(w, d);
+        let (_, mut rows) = panel_grid(w, d);
+        let col = (width - 12.) / d.columns.max(1) as f32;
+        let stretch = (height - h - 12.) / rows.iter().sum::<f32>();
+        rows.iter_mut().for_each(|row| *row *= stretch);
         let (ox, oy, scale) = p.origin;
         if d.cells.is_empty() {
             p.text(
@@ -1393,6 +1466,7 @@ fn draw_field(
                 area_w / fit,
                 area_h / fit,
                 Some(style),
+                [0.; 4],
             )?;
         }
         p.transform(ox, oy, scale);

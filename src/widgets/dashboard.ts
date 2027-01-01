@@ -19,9 +19,14 @@ const savedFields = [...widgetByKey.values()].filter(({ category }) =>
   category !== 'Габариты и помощь' && category !== 'Панели',
 )
 const widgetKeys = new Set(savedFields.map(({ key }) => key))
+const raceFields = new Set([
+  'leaderboard', 'relative', 'battle', 'track-info', 'session-info', 'weather-pro', 'lap-history',
+  'race-strategy', 'best-sectors', 'consistency', 'position-change', 'race-pace', 'fuel-per-lap',
+  'stint-time', 'pit-time', 'lap-comparison',
+])
 export const dashboardWidgets = savedFields.filter(({ key, category }) =>
   category === 'Управление' || (category === 'Состояние машины' && key !== 'tyre-sets') ||
-  ['fuel', 'fuel-estimate', 'pit-limiter'].includes(key),
+  raceFields.has(key) || ['fuel', 'fuel-estimate', 'pit-limiter'].includes(key),
 )
 type Slot = [key: string, column: number, row: number, width?: number, height?: number, options?: Options]
 const noTitle = { showTitle: false }
@@ -31,6 +36,25 @@ const gtFields: Slot[] = [
   ['gear', 2, 2, 1, 1, noTitle], ['speed', 1, 2, 1, 1, noTitle], ['electronics', 3, 2, 1, 1, noTitle],
 ]
 const templates: Record<string, { columns: number; slots: Slot[] }> = {
+  'dash-duel-pro': { columns: 3, slots: [
+    ['battle', 1, 1, 3, 1, noTitle], ['relative', 1, 2, 3, 1, { ...noTitle, rows: 5 }],
+  ] },
+  'dash-qualifying-pro': { columns: 4, slots: [
+    ['lap-history', 1, 1, 4, 1, noTitle], ['best-sectors', 1, 2, 4, 1, noTitle],
+    ['race-pace', 1, 3, 2, 1, { showDelta: false }], ['lap-comparison', 3, 3, 2],
+  ] },
+  'dash-strategy': { columns: 4, slots: [
+    ['race-strategy', 1, 1, 4, 1, noTitle], ['session-info', 1, 2, 4, 1, { ...noTitle, view: 'strip', showBest: false }],
+    ['stint-time', 1, 3, 2], ['pit-time', 3, 3, 2],
+  ] },
+  'dash-conditions': { columns: 4, slots: [
+    ['weather-pro', 1, 1, 2, 1, noTitle], ['tyre-monitor', 3, 1, 2, 1, noTitle],
+    ['track-info', 1, 2, 4, 1, { ...noTitle, view: 'strip' }],
+  ] },
+  'dash-race-pro': { columns: 4, slots: [
+    ['session-info', 1, 1, 3, 1, { ...noTitle, view: 'strip', showBest: false, showSession: false }],
+    ['position-change', 4, 1], ['leaderboard', 1, 2, 4, 1, { ...noTitle, scope: 'top', rows: 5 }],
+  ] },
   'dash-gt-elite': { columns: 4, slots: [
     ['rpm', 1, 1, 4, 1, assistLights], ['speed', 1, 2, 1, 2, noTitle],
     ['gear', 2, 2, 2, 2, noTitle], ['electronics', 4, 2, 1, 2, noTitle],

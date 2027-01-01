@@ -1,7 +1,8 @@
 //! Optional in-game Python app. AC's own graphics page contains only the player.
+use super::super::race::{Driver, History, distance};
 use super::{PageView, Slip, SpatialFrame, Tyres};
 use crate::platform::Mapping;
-use std::collections::{HashMap, VecDeque};
+use std::collections::HashMap;
 
 const LIMIT: usize = 128;
 const HEADER: usize = 48;
@@ -9,55 +10,31 @@ const CAR: usize = 20;
 const SIZE: usize = HEADER + LIMIT * CAR + 4;
 // v1 exposes only front angles. Keep positions and slip ratios available.
 const V1_SIZE: usize = SIZE - 8;
+const DRIVER: usize = 5 * 4 + 64;
+const V3_SIZE: usize = SIZE + LIMIT * DRIVER;
 
-#[derive(Default)]
-struct History(VecDeque<(f64, u64)>);
-
-impl History {
-    fn push(&mut self, progress: f64, now: u64) {
-        let mut next = progress;
-        if let Some(&(last, ms)) = self.0.back() {
-            let step = distance(last, progress);
-            if now.saturating_sub(ms) > 250 || !(-0.0001..=0.05).contains(&step) {
-                self.0.clear();
-            } else {
-                next = last + step.max(0.);
-            }
-        }
-        self.0.push_back((next, now));
-        while self
-            .0
-            .front()
-            .is_some_and(|&(_, t)| now.saturating_sub(t) > 90_000)
-        {
-            self.0.pop_front();
-        }
+fn driver(page: &PageView<'_>, id: i32) -> Driver {
+    let start = SIZE - 4 + id as usize * DRIVER;
+    let name = &page.0[start + 20..start + DRIVER];
+    let end = name.iter().position(|&b| b == 0).unwrap_or(name.len());
+    Driver {
+        id,
+        name: std::str::from_utf8(&name[..end])
+            .ok()
+            .map(str::trim)
+            .filter(|s| !s.is_empty() && !s.chars().any(char::is_control))
+            .map(str::to_owned),
+        position: page.integer(start, 0..=LIMIT as i32),
+        laps: page.integer(start + 4, 0..=10_000),
+        last_lap_ms: page.integer(start + 8, 1..=3_600_000),
+        best_lap_ms: page.integer(start + 12, 1..=3_600_000),
+        in_pit: page.boolean(start + 16),
+        ..Default::default()
     }
-
-    // When did the leading car pass the point now occupied by the trailing car?
-    fn gap(&self, lead: f64, now: u64) -> Option<i32> {
-        if lead == 0. {
-            return Some(0);
-        }
-        let target = self.0.back()?.0 - lead;
-        let i = self.0.partition_point(|&(p, _)| p < target);
-        let &(end, t1) = self.0.get(i)?;
-        let time = if end == target {
-            t1
-        } else {
-            let &(start, t0) = self.0.get(i.checked_sub(1)?)?;
-            t0 + ((t1 - t0) as f64 * (target - start) / (end - start)).round() as u64
-        };
-        i32::try_from(now.checked_sub(time)?).ok()
-    }
-}
-
-// Shortest signed distance in laps, including across the timing line.
-fn distance(from: f64, to: f64) -> f64 {
-    (to - from + 0.5).rem_euclid(1.) - 0.5
 }
 
 pub(super) struct Frame {
+    pub(super) drivers: Option<Vec<Driver>>,
     pub(super) spatial: SpatialFrame,
     pub(super) all_positions: bool,
     pub(super) slip: Slip,
@@ -69,10 +46,11 @@ pub(super) struct Frame {
 pub(super) struct Plugin {
     mapping: Option<Mapping>,
     legacy: bool,
+    v3: bool,
     next: u64,
     sequence: Option<u32>,
     pub(super) updated: u64,
-    histories: HashMap<i32, History>,
+    pub(super) histories: HashMap<i32, History>,
     pub(super) frame: Option<Frame>,
 }
 
@@ -82,7 +60,11 @@ impl Plugin {
             return;
         }
         if self.mapping.is_none() {
-            self.mapping = Mapping::open(r"Local\Ovelair_AC_v2", SIZE).ok();
+            self.mapping = Mapping::open(r"Local\Ovelair_AC_v3", V3_SIZE).ok();
+            self.v3 = self.mapping.is_some();
+            if !self.v3 {
+                self.mapping = Mapping::open(r"Local\Ovelair_AC_v2", SIZE).ok();
+            }
             self.legacy = self.mapping.is_none();
             if self.legacy {
                 self.mapping = Mapping::open(r"Local\Ovelair_AC_v1", V1_SIZE).ok();
@@ -93,7 +75,11 @@ impl Plugin {
             return;
         };
         self.next = now + 25;
-        if self.legacy {
+        if self.v3 {
+            if let Some(raw) = mapping.stable::<V3_SIZE>() {
+                self.observe(&PageView(&raw), now);
+            }
+        } else if self.legacy {
             if let Some(raw) = mapping.stable::<V1_SIZE>() {
                 self.observe(&PageView(&raw), now);
             }
@@ -130,7 +116,7 @@ impl Plugin {
 
     fn decode(&mut self, page: &PageView<'_>, now: u64) -> Option<Frame> {
         let header = match page.0.len() {
-            SIZE => HEADER,
+            SIZE | V3_SIZE => HEADER,
             V1_SIZE => HEADER - 8,
             _ => return None,
         };
@@ -138,17 +124,22 @@ impl Plugin {
         let mut cars = Vec::with_capacity(count);
         let mut positions = [None; LIMIT];
         let mut seen = [false; LIMIT];
+        let mut drivers = (page.0.len() == V3_SIZE).then(|| Vec::with_capacity(count));
         for i in 0..count {
             let at = header + i * CAR;
             let id = page.integer(at, 0..=LIMIT as i32 - 1)?;
             if std::mem::replace(&mut seen[id as usize], true) {
                 return None;
             }
-            let Some(point) = page.point(at + 4) else {
-                continue;
-            };
-            cars.push((id, point));
             positions[id as usize] = page.real(at + 16, 0.0..=1.0).map(f64::from);
+            if let Some(rows) = &mut drivers {
+                let mut row = driver(page, id);
+                row.progress = positions[id as usize];
+                rows.push(row);
+            }
+            if let Some(point) = page.point(at + 4) {
+                cars.push((id, point));
+            }
         }
         let all_positions = cars.len() == count;
         let spatial = SpatialFrame::new(cars, 0)?;
@@ -181,6 +172,7 @@ impl Plugin {
             .zip(page.boolean(12))
             .map(|(laps, invalid)| (laps + 1, !invalid));
         Some(Frame {
+            drivers,
             spatial,
             all_positions,
             slip: Slip {
@@ -208,6 +200,45 @@ impl Plugin {
 mod tests {
     use super::*;
     use crate::telemetry::mapping_test::Publisher;
+
+    #[test]
+    fn v3_slots_preserve_driver_ids_and_official_positions_across_disconnects() {
+        let mut ac = super::super::State::default();
+        let mut raw = [0; V3_SIZE];
+        raw[4] = 2;
+        raw[HEADER + CAR] = 9;
+        for (id, rank, name) in [(0, 1, "Player"), (9, 0, "Соперник")] {
+            let start = SIZE - 4 + id * DRIVER;
+            raw[start] = rank;
+            raw[start + 4] = 3;
+            raw[start + 8..start + 12].copy_from_slice(&91_300i32.to_le_bytes());
+            raw[start + 12..start + 16].copy_from_slice(&(-1i32).to_le_bytes());
+            raw[start + 16..start + 20].copy_from_slice(&(-1i32).to_le_bytes());
+            raw[start + 20..start + 20 + name.len()].copy_from_slice(name.as_bytes());
+        }
+        for seq in 1..=2 {
+            raw[0] = seq;
+            raw[V3_SIZE - 4] = seq;
+            ac.plugin.observe(&PageView(&raw), u64::from(seq) * 40);
+        }
+        let board = ac.board(Some(2), true);
+        assert_eq!(board.status, "live");
+        let rival = board.rows.iter().find(|r| r.id == 9).unwrap();
+        assert_eq!(rival.position, Some(1));
+        assert_eq!(rival.name.as_deref(), Some("Соперник"));
+        assert_eq!(rival.last_lap_ms, Some(91_300));
+        assert_eq!(rival.best_lap_ms, None);
+        assert_eq!(rival.in_pit, None);
+        raw[4] = 1;
+        raw[0] = 3;
+        raw[V3_SIZE - 4] = 3;
+        ac.plugin.observe(&PageView(&raw), 120);
+        assert_eq!(ac.board(Some(2), true).rows.len(), 1);
+        ac.plugin.frame = ac.plugin.decode(&PageView(&raw[..SIZE]), 150);
+        let legacy = ac.board(Some(2), true);
+        assert_eq!(legacy.status, "legacy");
+        assert!(legacy.rows.is_empty());
+    }
 
     #[test]
     fn v1_keeps_positions_and_ratios_but_only_v2_can_supply_both_axles() {

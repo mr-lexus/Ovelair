@@ -347,7 +347,7 @@ impl Content<'_> {
                 p.line((10., y), (10. + w, y), 1., TRACK);
             }
         }
-        let mut previous: Option<&crate::hud::Probe> = None;
+        let mut previous: Option<&crate::Probe> = None;
         let x = |t: i64| 10. + w * (1. - (last - t) as f32 / span as f32);
         for point in self.data.history.iter().filter(|v| v.time >= last - span) {
             if let Some(prev) = previous {

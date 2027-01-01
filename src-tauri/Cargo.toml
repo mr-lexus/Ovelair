@@ -1,6 +1,21 @@
+[workspace]
+members = ["src/hud"]
+default-members = [".", "src/hud"]
+resolver = "3"
+
+# The development gallery renders the complete catalog with the native PNG worker.
+[profile.dev.package.hud-core]
+opt-level = 2
+
+[profile.dev.package.png]
+opt-level = 2
+
+[profile.dev.package.fdeflate]
+opt-level = 2
+
 [package]
 name = "acc-overlay"
-version = "0.5.1"
+version = "0.6.0"
 license = "Apache-2.0"
 edition = "2024"
 [dev-dependencies]
@@ -9,10 +24,18 @@ windows-sys = { version = "0.61", features = ["Win32_Security"] }
 [build-dependencies]
 tauri-build = { version = "2", features = [] }
 [dependencies]
+hud-core = { path = "src/hud", features = ["desktop"] }
 base64 = "0.21"
+if-addrs = "0.15"
+mdns-sd = { version = "0.23", default-features = false }
+qrcode = { version = "0.15", default-features = false, features = ["svg"] }
+rcgen = { version = "0.14", default-features = false, features = ["aws_lc_rs"] }
+rmp-serde = "1.3"
+rustls = "0.23"
+sha2 = "0.10"
 png = "0.18"
 windows-numerics = "0.3"
-windows = { version = "0.62", features = ["Win32_Graphics_Direct2D_Common", "Win32_Graphics_Direct2D", "Win32_Graphics_DirectWrite", "Win32_Graphics_Direct3D", "Win32_Graphics_Direct3D11", "Win32_Graphics_DirectComposition", "Win32_Graphics_Dxgi_Common", "Win32_Graphics_Imaging", "Win32_System_Com", "Win32_UI_HiDpi", "Win32_Devices_HumanInterfaceDevice", "Win32_System_LibraryLoader", "Win32_UI_Input_KeyboardAndMouse"] }
+windows = { version = "0.62", features = ["Win32_Graphics_Direct2D_Common", "Win32_Graphics_Direct2D", "Win32_Graphics_DirectWrite", "Win32_Graphics_Direct3D", "Win32_Graphics_Direct3D11", "Win32_Graphics_DirectComposition", "Win32_Graphics_Dxgi_Common", "Win32_Graphics_Imaging", "Win32_System_Com", "Win32_UI_HiDpi", "Win32_Devices_HumanInterfaceDevice", "Win32_UI_Shell", "Win32_System_LibraryLoader", "Win32_UI_Input_KeyboardAndMouse"] }
 tauri = { version = "=2.12.5", features = ["tray-icon", "unstable"] }
 serde = { version = "1", features = ["derive"] }
 serde_json = "1"
@@ -20,4 +43,4 @@ tempfile = "3"
 tauri-plugin-autostart = "2"
 tauri-plugin-global-shortcut = "2"
 tauri-plugin-single-instance = "2"
-windows-sys = { version = "0.61", features = ["Win32_Foundation", "Win32_System_Memory", "Win32_System_Threading", "Win32_UI_WindowsAndMessaging", "Win32_Graphics_Gdi", "Win32_Media", "Win32_Globalization"] }
+windows-sys = { version = "0.61", features = ["Win32_Foundation", "Win32_System_Memory", "Win32_System_Registry", "Win32_System_Threading", "Win32_UI_WindowsAndMessaging", "Win32_Graphics_Gdi", "Win32_Media", "Win32_Globalization", "Win32_Devices_Bluetooth", "Win32_Networking_WinSock", "Win32_Security_Cryptography", "Win32_System_Com"] }

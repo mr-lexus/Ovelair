@@ -1,7 +1,7 @@
 use crate::{platform::Bounds, telemetry::Snapshot};
 use acc_overlay::hud::{Data, GameSurface, Probe, Scene};
 use serde_json::Value;
-use std::sync::Arc;
+use std::{collections::HashMap, sync::Arc};
 use windows::Win32::Foundation::HWND;
 use windows_sys::Win32::UI::WindowsAndMessaging::{
     HWND_TOPMOST, SW_HIDE, SWP_NOACTIVATE, SWP_SHOWWINDOW, SetWindowPos, ShowWindow,
@@ -60,6 +60,7 @@ impl DrivingHud {
         area: Bounds,
         dpi: u32,
         page_offset: u8,
+        page_offsets: &HashMap<String, u8>,
     ) -> Result<bool, String> {
         let aspect = area.w as f64 / area.h as f64;
         let scene_changed = self
@@ -81,6 +82,9 @@ impl DrivingHud {
             self.aspect = aspect;
         }
         self.scene.page_offset = page_offset;
+        if self.scene.page_offsets != *page_offsets {
+            self.scene.page_offsets.clone_from(page_offsets);
+        }
         // DirectComposition retains the last frame for static guides and unchanged lamps.
         if !self.needs_sample
             && !scene_changed
@@ -121,7 +125,7 @@ impl DrivingHud {
                 self.path = s.track_path_id;
             }
             self.source = Some(s.source_epoch);
-            self.data.sample = serde_json::to_value(&s.sample).map_err(|e| e.to_string())?;
+            s.hud_sample(&mut self.data.sample)?;
             if let Some(t) = s.sample_ms.filter(|t| {
                 self.last_sample
                     .is_none_or(|last| t.saturating_sub(last) >= 40)

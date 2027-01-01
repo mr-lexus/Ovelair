@@ -1,6 +1,6 @@
 import { chromium } from '@playwright/test'
 import { once } from 'node:events'
-import { mkdir, writeFile } from 'node:fs/promises'
+import { mkdir, readFile, rename, writeFile } from 'node:fs/promises'
 import { fileURLToPath } from 'node:url'
 import { spawn, execFileSync } from 'node:child_process'
 
@@ -19,6 +19,19 @@ execFileSync(ffmpeg, ['-hide_banner', '-version'], { stdio: 'ignore', windowsHid
 const browser = await chromium.launch({ channel: 'chrome' })
 await mkdir(new URL('widgets/', media), { recursive: true })
 await mkdir(new URL('../test-results/', import.meta.url), { recursive: true })
+
+async function mobilePreview(locale) {
+  const { profile, demo } = JSON.parse(await readFile(new URL('../android/app/src/main/assets/mobile.json', import.meta.url), 'utf8'))
+  const { timing } = JSON.parse(await readFile(new URL('../src/mobile-presets.json', import.meta.url), 'utf8'))
+  const scene = { widgets: timing.extras, locale, mobile: true, theme: profile.layouts.default.theme, units: profile.units }
+  const response = await fetch(new URL('/__hud_preview', origin), {
+    method: 'POST', headers: { 'content-type': 'application/json' },
+    body: JSON.stringify({ scene, data: demo, width: 1280, height: 720, scale: 1280 / 960 }),
+  })
+  if (!response.ok) throw Error(await response.text())
+  const { png } = await response.json()
+  await writeFile(out(locale + '-mobile.png'), Buffer.from(png, 'base64'))
+}
 
 async function screenshotHero(lang) {
   const dashboard = await browser.newPage({ locale: lang, viewport: { width: 1120, height: 750 } })
@@ -72,12 +85,14 @@ async function renderClip(page, lang, key, ac, hero = false) {
     await capture.draw(0)
   }, { lang, key, ac })
   await page.locator('.capture-tile').waitFor()
-  await page.screenshot({ path: out(stem + '.jpg'), type: 'jpeg', quality: 89 })
+  const poster = await page.screenshot({ type: 'jpeg', quality: 89 })
+  // Keep the published demo intact if a reload interrupts the capture.
+  const pending = fileURLToPath(new URL('../test-results/' + stem.replace('/', '-') + '.mp4', import.meta.url))
 
   const encoder = spawn(ffmpeg, [
     '-hide_banner', '-loglevel', 'error', '-y', '-f', 'image2pipe', '-framerate', String(fps),
     '-c:v', 'mjpeg', '-i', 'pipe:0', '-an', '-c:v', 'libx264', '-crf', '22',
-    '-threads', '1', '-pix_fmt', 'yuv420p', '-movflags', '+faststart', out(stem + '.mp4'),
+    '-threads', '1', '-pix_fmt', 'yuv420p', '-movflags', '+faststart', pending,
   ], { stdio: ['pipe', 'ignore', 'pipe'], windowsHide: true })
   let errors = ''
   encoder.stderr.on('data', (chunk) => { errors += chunk })
@@ -95,11 +110,14 @@ async function renderClip(page, lang, key, ac, hero = false) {
     const [code] = await closed
     if (code !== 0) throw Error(stem + ' encoder failed: ' + errors)
   }
+  await rename(pending, out(stem + '.mp4'))
+  await writeFile(out(stem + '.jpg'), poster)
 }
 
 try {
   if (!skipHero) await Promise.all(languages.map(async lang => {
     await screenshotHero(lang)
+    await mobilePreview(lang)
     const page = await fixture(true)
     try {
       for (const key of ['dash-apex', 'dash-orbit', 'dash-strada']) {

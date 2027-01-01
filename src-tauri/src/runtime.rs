@@ -16,6 +16,7 @@ use tauri_plugin_global_shortcut::Shortcut;
 #[serde(rename_all = "camelCase")]
 pub struct Frame {
     pub page_offset: u8,
+    pub page_offsets: Arc<HashMap<String, u8>>,
     pub telemetry: Snapshot,
     pub editing: bool,
     pub demo: bool,
@@ -30,6 +31,8 @@ pub struct Frame {
 #[derive(Default)]
 pub struct Runtime {
     pub page_offset: u8,
+    // Shared with the render loop and WebView frames, copied only on a page change.
+    pub page_offsets: Arc<HashMap<String, u8>>,
     pub capture: Option<(Instant, crate::page_input::Capture)>,
     pub frame: Frame,
     pub game: Game,
@@ -46,16 +49,38 @@ pub struct Runtime {
     pub latency: std::collections::VecDeque<u64>,
 }
 pub type Shared = Arc<Mutex<Runtime>>;
+pub type Samples = Arc<Mutex<((Game, bool), Snapshot)>>;
 impl Runtime {
     pub fn turn_page(&mut self, step: i8) {
-        self.page_offset = (self.page_offset as i16 + step as i16).rem_euclid(acc_overlay::hud::COCKPIT_PAGES.len() as i16) as u8;
+        self.page_offset = crate::page_input::advance(self.page_offset, step);
+        for offset in Arc::make_mut(&mut self.page_offsets).values_mut() {
+            *offset = crate::page_input::advance(*offset, step);
+        }
+    }
+
+    pub fn turn_panels(&mut self, layout: &str, ids: &[String], step: i8) {
+        if self.render_profile.as_ref().is_none_or(|profile| profile["activeLayoutId"] != layout) {
+            return;
+        }
+        let offsets = Arc::make_mut(&mut self.page_offsets);
+        for id in ids {
+            let offset = offsets.get(id).copied().unwrap_or(self.page_offset);
+            let next = crate::page_input::advance(offset, step);
+            if next == self.page_offset {
+                offsets.remove(id);
+            } else {
+                offsets.insert(id.clone(), next);
+            }
+        }
     }
     pub fn set_profile(&mut self, profile: Option<serde_json::Value>) {
-        if let Some((old, new)) = self.render_profile.as_deref().zip(profile.as_ref()) {
+        let same_widgets = self.render_profile.as_deref().zip(profile.as_ref()).is_some_and(|(old, new)| {
             let id = new["activeLayoutId"].as_str().unwrap_or("");
-            if old["activeLayoutId"] != id || old["layouts"][id]["extras"] != new["layouts"][id]["extras"] {
-                self.page_offset = 0;
-            }
+            old["activeLayoutId"] == id && old["layouts"][id]["extras"] == new["layouts"][id]["extras"]
+        });
+        if !same_widgets {
+            self.page_offset = 0;
+            self.page_offsets = Arc::default();
         }
         self.render_profile = profile.map(Arc::new);
     }
@@ -138,11 +163,11 @@ fn apply(window: &WebviewWindow, from: Surface, to: Surface) -> tauri::Result<()
     }
     Ok(())
 }
-pub fn start(app: &AppHandle, shared: Shared) -> tauri::Result<()> {
+pub fn start(app: &AppHandle, shared: Shared, sample: Samples) -> tauri::Result<()> {
     let hud = app.get_webview_window("overlay").unwrap();
     let main = app.get_webview_window("main").unwrap();
     let main_hwnd = main.hwnd()?.0 as isize;
-    crate::page_input::start(shared.clone(), main_hwnd);
+    crate::page_input::start(app.clone(), shared.clone(), main_hwnd);
     let game_window = tauri::window::WindowBuilder::new(app, "driving-hud")
         .title("Ovelair Driving HUD")
         .visible(false)
@@ -162,7 +187,6 @@ pub fn start(app: &AppHandle, shared: Shared) -> tauri::Result<()> {
     shared.lock().unwrap().overlay_handle = overlay_handle;
     hud.set_ignore_cursor_events(true)?;
     hud.set_focusable(false)?;
-    let sample = Arc::new(Mutex::new(((Game::default(), false), Snapshot::default())));
     let out = sample.clone();
     let control = shared.clone();
     let steering_log = telemetry::steering_log::Recording::default();
@@ -242,7 +266,7 @@ pub fn start(app: &AppHandle, shared: Shared) -> tauri::Result<()> {
             let bounds = game.bounds();
             let (source_mode, mut data) = sample.lock().unwrap().clone();
             let foreground = crate::platform::foreground_window();
-            let (demo, edit, enabled, mut notice, entry, profile, page_offset) = {
+            let (demo, edit, enabled, mut notice, entry, profile, page_offset, page_offsets) = {
                 let mut s = shared.lock().unwrap();
                 if source_mode != (game, s.demo) {
                     data = Snapshot::default();
@@ -283,6 +307,7 @@ pub fn start(app: &AppHandle, shared: Shared) -> tauri::Result<()> {
                     s.edit_entry.is_some(),
                     s.render_profile.clone(),
                     s.page_offset,
+                    s.page_offsets.clone(),
                 )
             };
             if !data.car_model.is_empty() {
@@ -323,7 +348,7 @@ pub fn start(app: &AppHandle, shared: Shared) -> tauri::Result<()> {
                 !edit && enabled && foreground_game && matches!(data.phase, Phase::Live)
             }) {
                 if now >= retry_at {
-                    match driving.present(profile, &data, b, dpi, page_offset) {
+                    match driving.present(profile, &data, b, dpi, page_offset, &page_offsets) {
                         Ok(redrawn) => {
                             driving_visible = true;
                             render_error.clear();
@@ -368,6 +393,7 @@ pub fn start(app: &AppHandle, shared: Shared) -> tauri::Result<()> {
                 }
                 let frame = Frame {
                     page_offset,
+                    page_offsets,
                     telemetry: data,
                     editing: edit,
                     demo,
@@ -381,6 +407,7 @@ pub fn start(app: &AppHandle, shared: Shared) -> tauri::Result<()> {
                 };
                 let control_changed = s.frame.editing != frame.editing
                     || s.frame.page_offset != frame.page_offset
+                    || s.frame.page_offsets != frame.page_offsets
                     || s.frame.demo != frame.demo
                     || s.frame.game_available != frame.game_available
                     || s.frame.simulator != frame.simulator

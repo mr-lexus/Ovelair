@@ -10,6 +10,9 @@ export default defineConfig({
     host: '127.0.0.1',
     port: 1433,
     strictPort: true,
-    watch: { ignored: ['**/src-tauri/target/**', '**/src-tauri/gen/**', '**/test-results/**'] },
+    watch: { ignored: [
+      '**/target/**', '**/src-tauri/gen/**', '**/test-results/**',
+      '**/android/.gradle/**', '**/android/.kotlin/**', '**/android/**/build/**',
+    ] },
   },
 })

@@ -57,7 +57,11 @@ header, .hero { border-bottom: 1px solid var(--line) }
 .kicker::before { content: ""; display: inline-block; vertical-align: 0; height: .85em; width: 5px; background: currentColor; transform: skewX(-31deg); box-shadow: 9px 0 currentColor; margin: 0 21px 0 4px }
 h1 { margin: 12px 0 20px -.045em; font: italic 900 clamp(76px, 8.6vw, 122px)/.98 "Arial Black", "Segoe UI", Arial, sans-serif; letter-spacing: -.052em }
 .lead { color: #c9cdd5; font-size: clamp(17px, 1.35vw, 20px); max-width: 47ch; line-height: 1.56 }
-.download { width: fit-content; gap: 14px; padding: 16px 27px; margin: 30px 0 12px; background: var(--gold); border-radius: 9px; color: #211507; font-weight: 750; font-size: 17px; box-shadow: 0 6px 26px #e4923014 }
+.downloads { display: flex; flex-wrap: wrap; gap: 10px; margin: 30px 0 14px }
+.download { justify-content: center; gap: 12px; padding: 12px 22px; background: var(--gold); border: 1px solid transparent; border-radius: 9px; color: #211507; font-weight: 750; font-size: 17px; line-height: 1.3; box-shadow: 0 6px 26px #e4923014 }
+.download small { display: block; font-size: 13px; font-weight: 550; margin-bottom: 1px }
+.download.android { color: var(--text); background: #222730; border-color: #494f58; box-shadow: none }
+.download.android:hover { background: #303741; border-color: var(--gold); color: var(--gold) }
 .download:hover { color: #130c02; background: #ffca84 }
 .release { color: var(--muted); font-size: 13px }
 .release a { border-bottom: 1px dotted }
@@ -124,13 +128,17 @@ h3 { font-weight: 700; font-size: 20px; line-height: 1.3; letter-spacing: -.02em
 .setup, .faq { display: grid; grid-template-columns: .86fr 1.14fr; align-items: center; gap: 6% }
 .setup { margin: 36px 0 }
 .setup img { border: 1px solid #373b44; border-radius: 12px; box-shadow: 0 12px 30px #0004 }
+#android { margin: 0; padding-top: 60px }
+#android h2 { margin-top: 10px }
+#android p:not(.kicker) { color: var(--muted); margin-top: 15px }
+#android img { border: 7px solid #252b35; border-radius: 24px }
 .steps { list-style: none; padding: 0; counter-reset: step }
 .steps li { padding-left: 55px; position: relative; counter-increment: step }
 .steps li + li { margin-top: 30px }
 .steps li::before { content: counter(step, decimal-leading-zero); font: 600 21px var(--mono); position: absolute; left: 0; top: 0; color: var(--gold) }
 aside { border-left: 3px solid var(--gold); background: #1b1b1a; padding: 24px 32px; overflow-wrap: anywhere }
 .faq { align-items: start; padding-top: 72px }
-aside a, .faq a { display: inline-block; margin-top: 14px; font-weight: 600; color: var(--gold) }
+aside a, .faq a, #android div a { display: inline-block; margin-top: 14px; font-weight: 600; color: var(--gold) }
 details { border-bottom: 1px solid var(--line) }
 summary { display: flex; align-items: center; justify-content: space-between; gap: 10px; font-size: 18px; font-weight: 650; padding-block: 18px; list-style: none }
 summary::-webkit-details-marker { display: none }
@@ -140,10 +148,15 @@ details p { margin: 0 26px 22px 0 }
 footer .bar { padding: 26px 0 }
 @media (max-width: 1020px) {
   .hero-grid { gap: 4%; grid-template-columns: .92fr 1.08fr }
+  .download { padding: 12px; font-size: 16px; gap: 8px }
   .panel-switch button { padding: 9px 12px }
   #widget-list { grid-template-columns: repeat(2, minmax(0,1fr)); gap: 16px }
   .games button span { display: none }
   .setup, .faq { gap: 32px }
+}
+@media (min-width: 781px) and (max-width: 880px) {
+  .kicker { font-size: 11px; letter-spacing: .04em }
+  .download { flex: 1; padding-inline: 5px; font-size: 15px; white-space: nowrap }
 }
 @media (max-width: 780px) {
   .bar { min-height: 64px }
@@ -154,7 +167,7 @@ footer .bar { padding: 26px 0 }
   .hero-grid { padding: 38px 0; max-width: 580px }
   h1 { font-size: clamp(68px, 15vw, 92px); margin-block: 9px 15px }
   .lead { max-width: 56ch }
-  .download { margin-top: 22px; padding: 14px 20px }
+  .downloads { margin-top: 22px }
   .heading, .tools { flex-direction: column; align-items: stretch }
   .hint { font-size: 15px }
   .tools { margin: 14px 0 }
@@ -165,7 +178,7 @@ footer .bar { padding: 26px 0 }
   .categories button { padding: 9px 10px; font-size: 14px }
   .widget-text { padding: 16px }
   .library, #start { padding-block: 40px }
-  .faq { padding-top: 40px }
+  .faq, #android { padding-top: 40px }
   .steps li { padding-left: 40px }
   .steps li + li { margin-top: 24px }
   aside { padding: 20px }
@@ -190,9 +203,14 @@ footer .bar { padding: 26px 0 }
 }
 @media (max-width: 420px) {
   header .wordmark { font-size: 0; gap: 0 }
-  .hero .download { width: 100%; justify-content: center }
+  .hero .download { flex: 1; padding-inline: 5px; font-size: 15px; white-space: nowrap }
   .release { text-align: center }
   .categories button { font-size: 13px; padding: 7px 8px }
   .categories span { font-size: 12px }
   nav { gap: 14px }
+}
+@media (max-width: 355px) {
+  header nav { gap: 9px; font-size: 13px }
+  .download svg { display: none }
+  .kicker { letter-spacing: .04em }
 }

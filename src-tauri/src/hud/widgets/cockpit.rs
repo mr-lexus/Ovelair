@@ -1,6 +1,6 @@
 mod race;
 use super::*;
-use crate::hud::COCKPIT_PAGES;
+use crate::COCKPIT_PAGES;
 
 const OVERVIEW: usize = 4;
 
@@ -55,7 +55,8 @@ pub(super) fn draw(p: &mut Painter, scene: &Scene, w: &Widget, data: &Data) -> R
     };
     let start = w.options["page"].as_u64().unwrap_or(OVERVIEW as u64);
     let count = COCKPIT_PAGES.len();
-    let page = (start as usize % count + scene.page_offset as usize) % count;
+    let offset = scene.page_offsets.get(&w.id).copied().unwrap_or(scene.page_offset);
+    let page = (start as usize % count + offset as usize) % count;
     let rpm = ctx
         .num("rpm")
         .zip(ctx.num("maxRpm").filter(|max| *max > 0.))

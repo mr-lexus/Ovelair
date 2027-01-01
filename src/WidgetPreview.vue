@@ -7,7 +7,7 @@ import { makeWidget } from './layout-presets'
 import { isCockpit } from './widgets/catalog'
 import type { Units } from './widgets/telemetry-types'
 
-const props = defineProps<{ widgetKey: string; data: Telemetry; units: Units; theme?: HudTheme; scale?: number; guideNudge?: number; page?: number; sampleWidget?: ReturnType<typeof makeWidget> }>()
+const props = defineProps<{ widgetKey: string; data: Telemetry; units: Units; theme?: HudTheme; scale?: number; thumbnail?: boolean; guideNudge?: number; page?: number; sampleWidget?: ReturnType<typeof makeWidget> }>()
 const guide = computed(() => {
   const key = props.widgetKey
   if (key !== 'grid' && key !== 'gates' && key !== 'markers') return
@@ -41,8 +41,10 @@ const widget = computed(() => {
       :widgets="guide?.widgets ?? assists" :data="data" :units="units" :theme="theme"
       :guide-grid="widgetKey === 'grid' ? guide?.widgets : undefined"
     />
+    <!-- A tile is fitted to the reference screen before cropping to its own bounds. -->
     <HudImage v-else :widgets="[widget]" :data="data" :units="units" :theme="theme"
-      :width="1" :height="1" :scale="scale ?? 1" editing tile />
+      :width="Math.round(1920 * (scale ?? 1))" :height="Math.round(1080 * (scale ?? 1))"
+      :scale="scale ?? 1" :thumbnail="thumbnail" editing tile />
   </div>
 </template>
 

@@ -1,20 +1,12 @@
 import { vt } from './i18n'
 import { displayWidgets } from './bridge'
-import { newLayout, type Extra, type GuidePreset, type Layout, type Point } from './model'
-import { widgetByKey, widgetDefaults } from './widgets/catalog'
-import { isDashboard, newDashboard } from './widgets/dashboard'
-import { addons, createAddon } from './widgets/addons'
+import { newLayout, type GuidePreset, type Layout } from './model'
+import { addons } from './widgets/addons'
+import { makeWidget } from './widgets/factory'
+export { makeWidget }
 
 export function widgetTitle(key: string) {
   return vt(displayWidgets.value.get(key)?.title ?? addons.get(key)?.title) || key
-}
-
-export function makeWidget(key: string, at: Point, id: string = crypto.randomUUID()): Extra {
-  if (addons.has(key) && !widgetByKey.has(key)) return { ...createAddon(key), at, id }
-  return {
-    type: 'extra', id, key, at, options: widgetDefaults(key),
-    ...(isDashboard(key) ? { dashboard: newDashboard(key) } : {}),
-  }
 }
 
 export function addWidget(layout: Layout, key: string): string {

@@ -15,8 +15,8 @@ test('все карточки AC рисуются, а смена игры обн
   await simulator(page, 'assettoCorsa')
   await widgets.click()
   const cards = page.locator('.catalog-card')
-  await expect(cards).toHaveCount(77)
-  await expect(cards.locator('img[aria-busy=false]')).toHaveCount(77, { timeout: 20000 })
+  await expect(cards).toHaveCount(99)
+  await expect(cards.locator('img[aria-busy=false]')).toHaveCount(99, { timeout: 20000 })
   const empty = await cards.evaluateAll(async nodes => {
     const missing = []
     const canvas = document.createElement('canvas')
@@ -28,7 +28,9 @@ test('все карточки AC рисуются, а смена игры обн
       canvas.height = image.naturalHeight
       ctx.drawImage(image, 0, 0)
       const pixels = ctx.getImageData(0, 0, canvas.width, canvas.height).data
-      if (!pixels.some((v, i) => i % 4 === 3 && v > 0)) missing.push(card.getAttribute('data-widget'))
+      if (canvas.width < 8 || canvas.height < 8 || !pixels.some((v, i) => i % 4 === 3 && v > 0)) {
+        missing.push(card.getAttribute('data-widget'))
+      }
     }
     return missing
   })

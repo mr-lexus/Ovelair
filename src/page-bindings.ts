@@ -17,7 +17,7 @@ export function keyBinding(event: KeyboardEvent) {
   if (allowed(key)) return key
 }
 
-function identity(binding: PageBinding) {
+export function bindingId(binding: PageBinding) {
   if (!binding) return ''
   if (typeof binding !== 'string') return binding.device + ':' + binding.button
   return binding.toLowerCase().split('+').map(part => part.trim()
@@ -26,9 +26,9 @@ function identity(binding: PageBinding) {
 }
 
 export function bindingConflict(bindings: PageBindings, edit: string, visibility: string) {
-  const used = [identity(edit), identity(visibility)]
+  const used = [bindingId(edit), bindingId(visibility)]
   return bindings.some(binding => {
-    const value = identity(binding)
+    const value = bindingId(binding)
     if (!value) return false
     if (used.includes(value)) return true
     used.push(value)

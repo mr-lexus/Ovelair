@@ -1,5 +1,5 @@
 use super::{Data, Scene, Widget, graphics::Painter};
-use windows::core::Result;
+use crate::DrawResult as Result;
 
 // Register build-time extensions here. See docs/widgets.md.
 pub(super) fn draw(

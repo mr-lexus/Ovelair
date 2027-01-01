@@ -716,6 +716,261 @@
     ]
   },
   {
+    "key": "leaderboard",
+    "appearance": ["values", "labels", "showUnits", "inner"],
+    "title": "Таблица лидеров",
+    "category": "Гонка",
+    "description": "Порядок в зачёте и времена кругов. Для полной таблицы нужен приём данных Broadcasting.",
+    "settings": [
+      {"key": "scope", "label": "Порядок показа", "type": "select", "default": "around", "choices": [{"value": "around", "label": "Вокруг игрока"}, {"value": "all", "label": "Весь зачёт"}, {"value": "top", "label": "Первые места"}, {"value": "strip", "label": "Лента вокруг игрока"}]},
+      {"key": "view", "label": "Формат", "type": "select", "default": "detailed", "choices": [{"value": "detailed", "label": "Подробный"}, {"value": "compact", "label": "Компактный"}]},
+      {"key": "rows", "label": "Строки или карточки", "type": "number", "default": 5, "min": 2, "max": 20, "step": 1},
+      {"key": "highlight", "label": "Выделять свою машину", "type": "boolean", "default": true},
+      {"key": "showDriver", "label": "Имя пилота", "type": "boolean", "default": true},
+      {"key": "showNumber", "label": "Номер машины", "type": "boolean", "default": true},
+      {"key": "showLaps", "label": "Завершённые круги", "type": "boolean", "default": false},
+      {"key": "showGap", "label": "Отрыв лидера", "type": "boolean", "default": true},
+      {"key": "showLast", "label": "Последний круг", "type": "boolean", "default": true},
+      {"key": "showBest", "label": "Лучший круг", "type": "boolean", "default": true},
+      {"key": "showPit", "label": "Отметка боксов", "type": "boolean", "default": true}
+    ]
+  },
+  {
+    "key": "relative",
+    "appearance": ["values", "labels", "showUnits", "inner", "behindColor"],
+    "title": "Ближайшие машины",
+    "category": "Гонка",
+    "description": "Соседи по трассе с интервалами и разницей в кругах. Впереди — плюс, позади — минус.",
+    "settings": [
+      {"key": "view", "label": "Формат", "type": "select", "default": "detailed", "choices": [{"value": "detailed", "label": "Подробный"}, {"value": "compact", "label": "Компактный"}, {"value": "strip", "label": "Горизонтальная полоса"}]},
+      {"key": "rows", "label": "Строки или карточки", "type": "number", "default": 5, "min": 2, "max": 20, "step": 1},
+      {"key": "highlight", "label": "Выделять свою машину", "type": "boolean", "default": true},
+      {"key": "showDriver", "label": "Имя пилота", "type": "boolean", "default": true},
+      {"key": "showNumber", "label": "Номер машины", "type": "boolean", "default": true},
+      {"key": "showInterval", "label": "Интервал по трассе", "type": "boolean", "default": true},
+      {"key": "showDistance", "label": "Расстояние", "type": "boolean", "default": true},
+      {"key": "showLapDiff", "label": "Разница в кругах", "type": "boolean", "default": true},
+      {"key": "showPit", "label": "Отметка боксов", "type": "boolean", "default": true}
+    ]
+  },
+  {
+    "key": "battle",
+    "appearance": ["values", "labels", "showUnits", "inner"],
+    "title": "Сравнение с соперником",
+    "category": "Гонка",
+    "description": "Сравните свой темп с выбранным пилотом. Зелёная разница означает, что вы быстрее.",
+    "settings": [
+      {"key": "view", "label": "Формат", "type": "select", "default": "detailed", "choices": [{"value": "detailed", "label": "Подробный"}, {"value": "compact", "label": "Компактный"}, {"value": "strip", "label": "Горизонтальная полоса"}]},
+      {"key": "target", "label": "Соперник", "type": "select", "default": "ahead", "choices": [{"value": "ahead", "label": "На позицию выше"}, {"value": "behind", "label": "На позицию ниже"}, {"value": "leader", "label": "Лидер"}, {"value": "position", "label": "По месту в зачёте"}, {"value": "number", "label": "По номеру машины"}]},
+      {"key": "targetValue", "label": "Место или номер машины", "type": "number", "default": 1, "min": 0, "max": 9999, "step": 1},
+      {"key": "showBest", "label": "Лучший круг", "type": "boolean", "default": true},
+      {"key": "showGap", "label": "Интервал по трассе", "type": "boolean", "default": true},
+      {"key": "showNumber", "label": "Номер машины", "type": "boolean", "default": true}
+    ]
+  },
+  {
+    "key": "track-info",
+    "appearance": ["values", "labels", "showUnits", "inner"],
+    "title": "Сведения о трассе",
+    "category": "Гонка",
+    "description": "Название и длина трассы, сектор, пройденная часть круга и расстояние до линии финиша.",
+    "settings": [
+      {"key": "view", "label": "Формат", "type": "select", "default": "detailed", "choices": [{"value": "detailed", "label": "Подробный"}, {"value": "compact", "label": "Компактный"}, {"value": "strip", "label": "Горизонтальная полоса"}]},
+      {"key": "showLength", "label": "Длина трассы", "type": "boolean", "default": true},
+      {"key": "showSector", "label": "Текущий сектор", "type": "boolean", "default": true},
+      {"key": "showProgress", "label": "Доля круга", "type": "boolean", "default": true},
+      {"key": "showDistance", "label": "До линии финиша", "type": "boolean", "default": true}
+    ]
+  },
+  {
+    "key": "session-info",
+    "appearance": ["values", "labels", "showUnits", "inner"],
+    "title": "Сводка сессии",
+    "category": "Гонка",
+    "description": "Тип заезда, таймер, текущий и оставшиеся круги, позиция и лучшее время сессии.",
+    "settings": [
+      {"key": "view", "label": "Формат", "type": "select", "default": "detailed", "choices": [{"value": "detailed", "label": "Подробный"}, {"value": "compact", "label": "Компактный"}, {"value": "strip", "label": "Горизонтальная полоса"}]},
+      {"key": "showSession", "label": "Тип заезда", "type": "boolean", "default": true},
+      {"key": "showLaps", "label": "Круги", "type": "boolean", "default": true},
+      {"key": "showPosition", "label": "Позиция", "type": "boolean", "default": true},
+      {"key": "showBest", "label": "Рекорд сессии", "type": "boolean", "default": true}
+    ]
+  },
+  {
+    "key": "weather-pro",
+    "appearance": ["values", "labels", "showUnits", "inner"],
+    "title": "Погода и динамика",
+    "category": "Топливо и условия",
+    "description": "Температура воздуха и асфальта за выбранный период, состояние покрытия и осадки.",
+    "settings": [
+      {"key": "view", "label": "Формат", "type": "select", "default": "detailed", "choices": [{"value": "detailed", "label": "Подробный"}, {"value": "compact", "label": "Компактный"}, {"value": "strip", "label": "Горизонтальная полоса"}]},
+      {"key": "showAir", "label": "Температура воздуха", "type": "boolean", "default": true},
+      {"key": "showGrip", "label": "Сцепление трассы", "type": "boolean", "default": true},
+      {"key": "showWeather", "label": "Осадки", "type": "boolean", "default": true},
+      {"key": "showTrend", "label": "График температур", "type": "boolean", "default": true},
+      {"key": "minutes", "label": "Период, мин", "type": "number", "default": 5, "min": 1, "max": 10, "step": 1}
+    ]
+  },
+  {
+    "key": "lap-history",
+    "appearance": ["values", "labels", "showUnits", "inner"],
+    "title": "История кругов",
+    "category": "Темп",
+    "description": "Последние круги и сектора, разница с личным рекордом и стабильность темпа. Ошибочные круги отмечены крестиком.",
+    "settings": [
+      {"key": "view", "label": "Формат", "type": "select", "default": "detailed", "choices": [{"value": "detailed", "label": "Подробный"}, {"value": "compact", "label": "Компактный"}, {"value": "strip", "label": "Горизонтальная полоса"}]},
+      {"key": "rows", "label": "Строки или карточки", "type": "number", "default": 5, "min": 1, "max": 20, "step": 1},
+      {"key": "showSectors", "label": "Времена секторов", "type": "boolean", "default": true},
+      {"key": "showDelta", "label": "Разница с лучшим", "type": "boolean", "default": true},
+      {"key": "showConsistency", "label": "Стабильность темпа", "type": "boolean", "default": true},
+      {"key": "validOnly", "label": "Только зачётные круги", "type": "boolean", "default": false}
+    ]
+  },
+  {
+    "key": "race-strategy",
+    "appearance": ["values", "labels", "showUnits", "inner"],
+    "title": "Стратегия гонки",
+    "category": "Топливо и условия",
+    "description": "Оценка дозаправки до финиша с резервом и минимальное число остановок с учётом ёмкости бака и обязательных пит-стопов.",
+    "settings": [
+      {"key": "view", "label": "Формат", "type": "select", "default": "detailed", "choices": [{"value": "detailed", "label": "Подробный"}, {"value": "compact", "label": "Компактный"}, {"value": "strip", "label": "Горизонтальная полоса"}]},
+      {"key": "reserve", "label": "Резерв, л", "type": "number", "default": 1, "min": 0, "max": 50, "step": 0.5},
+      {"key": "showStops", "label": "План остановок", "type": "boolean", "default": true},
+      {"key": "showFuel", "label": "Топливо в баке", "type": "boolean", "default": true},
+      {"key": "showUsage", "label": "Расход на круг", "type": "boolean", "default": true},
+      {"key": "showRange", "label": "Запас кругов", "type": "boolean", "default": true},
+      {"key": "showRequired", "label": "До финиша, л", "type": "boolean", "default": true}
+    ]
+  },
+  {
+    "key": "best-sectors",
+    "appearance": ["values", "labels", "showUnits", "inner"],
+    "title": "Личные лучшие секторы",
+    "category": "Темп",
+    "description": "Лучшие времена по секторам и теоретический круг по сумме трёх секторов.",
+    "settings": [
+      {"key": "showSum", "label": "Теоретический круг", "type": "boolean", "default": true}
+    ]
+  },
+  {
+    "key": "consistency",
+    "appearance": ["values", "showUnits"],
+    "title": "Стабильность темпа",
+    "category": "Темп",
+    "description": "Разброс времени зачётных кругов. Чем меньше, тем ровнее темп.",
+    "settings": [
+      {"key": "targetMs", "label": "Целевое отклонение, мс", "type": "number", "default": 500, "min": 50, "max": 10000, "step": 50}
+    ]
+  },
+  {
+    "key": "position-change",
+    "appearance": ["values"],
+    "title": "Изменение позиции",
+    "category": "Гонка",
+    "description": "Выигранные и потерянные места с начала наблюдения.",
+    "settings": []
+  },
+  {
+    "key": "race-pace",
+    "appearance": ["values", "labels", "showUnits", "inner"],
+    "title": "Темп последних кругов",
+    "category": "Темп",
+    "description": "Среднее время последних зачётных кругов и отклонение от личного рекорда. Нужно два круга или больше.",
+    "settings": [
+      {"key": "laps", "label": "Число кругов", "type": "number", "default": 3, "min": 2, "max": 20, "step": 1},
+      {"key": "showDelta", "label": "Разница с лучшим", "type": "boolean", "default": true}
+    ]
+  },
+  {
+    "key": "tyre-monitor",
+    "appearance": ["values", "labels", "showUnits", "inner"],
+    "title": "Давление и температура",
+    "category": "Состояние машины",
+    "description": "Давление и температура ядра каждой шины. Синим отмечены низкие значения, красным высокие.",
+    "settings": [
+      {"key": "lowPsi", "label": "Нижняя граница, psi", "type": "number", "default": 26, "min": 0, "max": 50, "step": 0.1},
+      {"key": "highPsi", "label": "Верхняя граница, psi", "type": "number", "default": 27, "min": 0, "max": 50, "step": 0.1},
+      {"key": "lowC", "label": "Нижняя граница шин, °C", "type": "number", "default": 70, "min": 0, "max": 180, "step": 1},
+      {"key": "highC", "label": "Верхняя граница шин, °C", "type": "number", "default": 100, "min": 0, "max": 180, "step": 1}
+    ]
+  },
+  {
+    "key": "fuel-per-lap",
+    "appearance": ["values", "showUnits"],
+    "title": "Расход за круг",
+    "category": "Топливо и условия",
+    "description": "Выберите средний расход или фактический расход последнего полного круга.",
+    "settings": [
+      {"key": "period", "label": "Период", "type": "select", "default": "average", "choices": [{"value": "average", "label": "Средний расход"}, {"value": "last", "label": "Последний круг"}]}
+    ]
+  },
+  {
+    "key": "stint-time",
+    "appearance": ["values"],
+    "title": "Время отрезка",
+    "category": "Гонка",
+    "description": "Продолжительность текущего отрезка на трассе.",
+    "settings": []
+  },
+  {
+    "key": "pit-time",
+    "appearance": ["values", "showUnits"],
+    "title": "Время в боксах",
+    "category": "Гонка",
+    "description": "Длительность текущего или последнего проезда по пит-лейну.",
+    "settings": []
+  },
+  {
+    "key": "lap-comparison",
+    "appearance": ["values", "showUnits"],
+    "title": "Последний против лучшего",
+    "category": "Темп",
+    "description": "Разница между последним кругом и личным рекордом или лучшим кругом сессии.",
+    "settings": [
+      {"key": "reference", "label": "Ориентир", "type": "select", "default": "personal", "choices": [{"value": "personal", "label": "Личный рекорд"}, {"value": "session", "label": "Рекорд сессии"}]}
+    ]
+  },
+  {
+    "key": "dash-duel-pro",
+    "panelStyle": "sport",
+    "title": "Борьба",
+    "category": "Панели",
+    "description": "Ближайшие машины и сравнение времени кругов с выбранным соперником.",
+    "settings": []
+  },
+  {
+    "key": "dash-qualifying-pro",
+    "panelStyle": "gt",
+    "title": "Квалификация",
+    "category": "Панели",
+    "description": "История кругов, лучшие сектора, темп и отставание от личного рекорда.",
+    "settings": []
+  },
+  {
+    "key": "dash-strategy",
+    "panelStyle": "sport",
+    "title": "Стратегия",
+    "category": "Панели",
+    "description": "План дозаправки, данные сессии и время текущего отрезка и пит-стопа.",
+    "settings": []
+  },
+  {
+    "key": "dash-conditions",
+    "panelStyle": "gt",
+    "title": "Условия",
+    "category": "Панели",
+    "description": "Погода, трасса, давление и температура шин.",
+    "settings": []
+  },
+  {
+    "key": "dash-race-pro",
+    "panelStyle": "sport",
+    "title": "Гонка",
+    "category": "Панели",
+    "description": "Таблица лидеров, позиция в зачёте и обратный отсчёт сессии.",
+    "settings": []
+  },
+  {
     "key": "dash-apex",
     "title": "Apex GT",
     "category": "Панели",

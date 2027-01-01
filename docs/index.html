@@ -4,7 +4,7 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>Ovelair · HUD for Assetto Corsa and Assetto Corsa Competizione</title>
-  <meta name="description" content="Build your own HUD for Assetto Corsa and Assetto Corsa Competizione. Place instruments over the game and switch dashboard pages from your wheel.">
+  <meta name="description" content="Build a HUD for Assetto Corsa and Assetto Corsa Competizione. Keep the radar over your game, put the leaderboard on your phone and switch pages from your wheel.">
   <meta name="theme-color" content="#0b0d10">
   <meta property="og:title" content="Ovelair · HUD for Assetto Corsa and Assetto Corsa Competizione">
   <meta property="og:image" content="https://mr-lexus.github.io/Ovelair/media/en-workspace.jpg">
@@ -13,24 +13,27 @@
   <link rel="alternate" hreflang="en" href="https://mr-lexus.github.io/Ovelair/">
   <link rel="alternate" hreflang="ru" href="https://mr-lexus.github.io/Ovelair/ru/">
   <link rel="icon" href="./media/mark.png">
-  <link rel="stylesheet" href="./site.css?v=85017ce6eab2">
+  <link rel="stylesheet" href="./site.css?v=7c3ad2c8ffde">
   <script type="module" src="./catalog.js?v=2526e9f9a825"></script>
 </head>
 <body data-action="Play or pause demo">
   <header id="top"><div class="wrap bar">
     <a class="wordmark" href="./"><img src="./media/mark.png" width="36" height="36" alt="">Ovelair</a>
     <nav aria-label="Navigation">
-      <a href="#widgets">Widgets</a><a href="#start">Setup</a><a class="repo" href="https://github.com/mr-lexus/Ovelair">GitHub ↗</a>
+      <a href="#widgets">Widgets</a><a href="#start">Setup</a><a href="#android">Android</a><a class="repo" href="https://github.com/mr-lexus/Ovelair">GitHub ↗</a>
       <a class="lang" href="./ru/" hreflang="ru">RU</a>
     </nav>
   </div></header>
   <main>
     <section class="hero"><div class="wrap hero-grid">
       <div class="intro">
-        <p class="kicker">Racing HUD for Windows</p><h1>Ovelair</h1>
-        <p class="lead">Build your own HUD for Assetto Corsa and Assetto Corsa Competizione. Place instruments over the game and switch dashboard pages from your wheel.</p>
-        <a class="download" href="https://github.com/mr-lexus/Ovelair/releases/download/v0.5.1-beta.1/Ovelair_0.5.1_x64-setup.exe"><svg width="20" height="20" aria-hidden="true" viewBox="0 0 20 20" fill="currentColor"><path d="M1 1h8.4v8.4H1zm9.6 0H19v8.4h-8.4zM1 10.6h8.4V19H1zm9.6 0H19V19h-8.4z"/></svg>Download for Windows</a>
-        <div class="release">Free · x64 · <a href="https://github.com/mr-lexus/Ovelair/releases/tag/v0.5.1-beta.1" title="Release notes">v0.5.1-beta.1 ↗</a></div>
+        <p class="kicker">Racing HUD for Windows and Android</p><h1>Ovelair</h1>
+        <p class="lead">Build a HUD for Assetto Corsa and Assetto Corsa Competizione. Keep the radar over your game, put the leaderboard on your phone and switch pages from your wheel.</p>
+        <div class="downloads">
+          <a class="download windows" href="https://github.com/mr-lexus/Ovelair/releases/download/v0.6.0-beta.1/Ovelair_0.6.0_x64-setup.exe" aria-label="Download Windows x64"><svg width="20" height="20" aria-hidden="true" viewBox="0 0 20 20" fill="currentColor"><path d="M1 1h8.4v8.4H1zm9.6 0H19v8.4h-8.4zM1 10.6h8.4V19H1zm9.6 0H19V19h-8.4z"/></svg><span><small>Download</small>Windows x64</span></a>
+          <a class="download android" href="https://github.com/mr-lexus/Ovelair/releases/download/v0.6.0-beta.1/Ovelair-Mobile-0.2.0.apk" aria-label="Download Android APK"><svg width="20" height="22" aria-hidden="true" viewBox="0 0 20 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="3" y="1" width="14" height="22" rx="3"/><path d="M8 19h4"/></svg><span><small>Download</small>Android APK</span></a>
+        </div>
+        <div class="release">Free · <a href="https://github.com/mr-lexus/Ovelair/releases/tag/v0.6.0-beta.1" title="Release notes">v0.6.0-beta.1 ↗</a> · <a href="https://github.com/mr-lexus/Ovelair/releases/download/v0.6.0-beta.1/SHA256SUMS.txt">SHA-256</a></div>
       </div>
       <div class="showcase">
         <div class="demo-label"><span>Dashboard demo</span>
@@ -48,7 +51,7 @@
       </div>
     </div></section>
     <section id="widgets" class="wrap library">
-      <div class="heading"><h2>Widgets <output id="widget-count" aria-live="polite">77</output></h2>
+      <div class="heading"><h2>Widgets <output id="widget-count" aria-live="polite">99</output></h2>
         <div class="games" role="group" aria-label="Game" hidden>
           <button type="button" data-game="ac" aria-pressed="false">Assetto Corsa</button>
           <button type="button" data-game="acc" aria-pressed="true"><span>Assetto Corsa </span>Competizione</button>
@@ -60,7 +63,7 @@
           <label class="search"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><circle cx="10" cy="10" r="7"/><path d="m15 15 6 6"/></svg>
           <input type="search" id="widget-search" placeholder="Find a widget" aria-label="Find a widget" autocomplete="off"></label>
         </div>
-        <div class="categories" role="group" aria-label="Widget category"><button type="button" aria-pressed="true" data-filter="">All <span>77</span></button><button type="button" aria-pressed="false" data-filter="Панели">Dashboards <span>33</span></button><button type="button" aria-pressed="false" data-filter="Габариты и помощь">Car guides and assists <span>4</span></button><button type="button" aria-pressed="false" data-filter="Управление">Controls <span>12</span></button><button type="button" aria-pressed="false" data-filter="Состояние машины">Car condition <span>10</span></button><button type="button" aria-pressed="false" data-filter="Темп">Pace <span>6</span></button><button type="button" aria-pressed="false" data-filter="Гонка">Race <span>8</span></button><button type="button" aria-pressed="false" data-filter="Топливо и условия">Fuel and conditions <span>4</span></button></div>
+        <div class="categories" role="group" aria-label="Widget category"><button type="button" aria-pressed="true" data-filter="">All <span>99</span></button><button type="button" aria-pressed="false" data-filter="Панели">Dashboards <span>38</span></button><button type="button" aria-pressed="false" data-filter="Габариты и помощь">Car guides and assists <span>4</span></button><button type="button" aria-pressed="false" data-filter="Управление">Controls <span>12</span></button><button type="button" aria-pressed="false" data-filter="Состояние машины">Car condition <span>11</span></button><button type="button" aria-pressed="false" data-filter="Темп">Pace <span>11</span></button><button type="button" aria-pressed="false" data-filter="Гонка">Race <span>16</span></button><button type="button" aria-pressed="false" data-filter="Топливо и условия">Fuel and conditions <span>7</span></button></div>
       </div>
       <div id="empty-results" hidden><p>No matches. Try a different search or category.</p><button id="reset-filters">Reset</button></div>
       <ul id="widget-list"><li class="widget" data-key="dash-vector" data-category="Панели" data-ac="./media/widgets/en-ac-dash-vector">
@@ -71,6 +74,14 @@
         </button>
         <div class="widget-text"><span class="pages">5 pages</span><h3>Vector LM</h3><p>A high-contrast central gear display and two banks of shift lights.</p></div>
       </li>
+<li class="widget" data-key="leaderboard" data-category="Гонка" data-ac="./media/widgets/en-ac-leaderboard" data-ac-title="Leaderboard" data-ac-description="In AC the Ovelair app supplies the standings, names and lap times.">
+        <button class="player" type="button" disabled aria-pressed="false" aria-label="Play or pause demo · Leaderboard">
+          <img src="./media/widgets/en-leaderboard.jpg" width="400" height="232" loading="lazy" alt="" decoding="async">
+          <video data-src="./media/widgets/en-leaderboard.mp4" muted loop playsinline preload="none" aria-hidden="true"></video>
+          <span class="play-icon" aria-hidden="true"></span>
+        </button>
+        <div class="widget-text"><h3>Leaderboard</h3><p>Race classification and lap times. Enable Broadcasting for the full standings.</p></div>
+      </li>
 <li class="widget" data-key="radar" data-category="Гонка" data-ac="" data-ac-title="Car radar" data-ac-description="Cars around you. Enable the Ovelair module in AC to receive their positions.">
         <button class="player" type="button" disabled aria-pressed="false" aria-label="Play or pause demo · Car radar">
           <img src="./media/widgets/en-radar.jpg" width="400" height="232" loading="lazy" alt="" decoding="async">
@@ -78,6 +89,62 @@
           <span class="play-icon" aria-hidden="true"></span>
         </button>
         <div class="widget-text"><h3>Car radar</h3><p>Nearby cars plotted around your own car.</p></div>
+      </li>
+<li class="widget" data-key="dash-strategy" data-category="Панели" data-ac="./media/widgets/en-ac-dash-strategy">
+        <button class="player" type="button" disabled aria-pressed="false" aria-label="Play or pause demo · Strategy">
+          <img src="./media/widgets/en-dash-strategy.jpg" width="400" height="232" loading="lazy" alt="" decoding="async">
+          <video data-src="./media/widgets/en-dash-strategy.mp4" muted loop playsinline preload="none" aria-hidden="true"></video>
+          <span class="play-icon" aria-hidden="true"></span>
+        </button>
+        <div class="widget-text"><h3>Strategy</h3><p>Fuel plan, session details, stint duration and pit timer.</p></div>
+      </li>
+<li class="widget" data-key="weather-pro" data-category="Топливо и условия" data-ac="./media/widgets/en-ac-weather-pro" data-ac-title="Weather Pro" data-ac-description="Air and track temperatures over time, grip and wind.">
+        <button class="player" type="button" disabled aria-pressed="false" aria-label="Play or pause demo · Weather Pro">
+          <img src="./media/widgets/en-weather-pro.jpg" width="400" height="232" loading="lazy" alt="" decoding="async">
+          <video data-src="./media/widgets/en-weather-pro.mp4" muted loop playsinline preload="none" aria-hidden="true"></video>
+          <span class="play-icon" aria-hidden="true"></span>
+        </button>
+        <div class="widget-text"><h3>Weather Pro</h3><p>Air and track temperatures over time, surface conditions and rainfall.</p></div>
+      </li>
+<li class="widget" data-key="lap-history" data-category="Темп" data-ac="">
+        <button class="player" type="button" disabled aria-pressed="false" aria-label="Play or pause demo · Lap History">
+          <img src="./media/widgets/en-lap-history.jpg" width="400" height="232" loading="lazy" alt="" decoding="async">
+          <video data-src="./media/widgets/en-lap-history.mp4" muted loop playsinline preload="none" aria-hidden="true"></video>
+          <span class="play-icon" aria-hidden="true"></span>
+        </button>
+        <div class="widget-text"><h3>Lap History</h3><p>Recent laps, sectors, gap to your best and consistency. A cross marks invalid laps.</p></div>
+      </li>
+<li class="widget" data-key="dash-duel-pro" data-category="Панели" data-ac="./media/widgets/en-ac-dash-duel-pro">
+        <button class="player" type="button" disabled aria-pressed="false" aria-label="Play or pause demo · Battle dashboard">
+          <img src="./media/widgets/en-dash-duel-pro.jpg" width="400" height="232" loading="lazy" alt="" decoding="async">
+          <video data-src="./media/widgets/en-dash-duel-pro.mp4" muted loop playsinline preload="none" aria-hidden="true"></video>
+          <span class="play-icon" aria-hidden="true"></span>
+        </button>
+        <div class="widget-text"><h3>Battle dashboard</h3><p>Nearby cars and your lap times alongside a selected rival.</p></div>
+      </li>
+<li class="widget" data-key="dash-qualifying-pro" data-category="Панели" data-ac="">
+        <button class="player" type="button" disabled aria-pressed="false" aria-label="Play or pause demo · Qualifying">
+          <img src="./media/widgets/en-dash-qualifying-pro.jpg" width="400" height="232" loading="lazy" alt="" decoding="async">
+          <video data-src="./media/widgets/en-dash-qualifying-pro.mp4" muted loop playsinline preload="none" aria-hidden="true"></video>
+          <span class="play-icon" aria-hidden="true"></span>
+        </button>
+        <div class="widget-text"><h3>Qualifying</h3><p>Lap history, best sectors, pace and gap to your personal best.</p></div>
+      </li>
+<li class="widget" data-key="dash-conditions" data-category="Панели" data-ac="./media/widgets/en-ac-dash-conditions">
+        <button class="player" type="button" disabled aria-pressed="false" aria-label="Play or pause demo · Conditions">
+          <img src="./media/widgets/en-dash-conditions.jpg" width="400" height="232" loading="lazy" alt="" decoding="async">
+          <video data-src="./media/widgets/en-dash-conditions.mp4" muted loop playsinline preload="none" aria-hidden="true"></video>
+          <span class="play-icon" aria-hidden="true"></span>
+        </button>
+        <div class="widget-text"><h3>Conditions</h3><p>Weather, circuit details, tyre pressure and temperature.</p></div>
+      </li>
+<li class="widget" data-key="dash-race-pro" data-category="Панели" data-ac="./media/widgets/en-ac-dash-race-pro">
+        <button class="player" type="button" disabled aria-pressed="false" aria-label="Play or pause demo · Race">
+          <img src="./media/widgets/en-dash-race-pro.jpg" width="400" height="232" loading="lazy" alt="" decoding="async">
+          <video data-src="./media/widgets/en-dash-race-pro.mp4" muted loop playsinline preload="none" aria-hidden="true"></video>
+          <span class="play-icon" aria-hidden="true"></span>
+        </button>
+        <div class="widget-text"><h3>Race</h3><p>Leaderboard, race position and session countdown.</p></div>
       </li>
 <li class="widget" data-key="understeer" data-category="Управление" data-ac="">
         <button class="player" type="button" disabled aria-pressed="false" aria-label="Play or pause demo · Excess steering lights">
@@ -181,7 +248,7 @@
           <video data-src="./media/widgets/en-grid.mp4" muted loop playsinline preload="none" aria-hidden="true"></video>
           <span class="play-icon" aria-hidden="true"></span>
         </button>
-        <div class="widget-text"><h3>Perspective grid</h3><p>Gauge car width at different distances. Align the two lines from your cockpit view.</p></div>
+        <div class="widget-text"><span class="pages">Windows</span><h3>Perspective grid</h3><p>Gauge car width at different distances. Align the two lines from your cockpit view.</p></div>
       </li>
 <li class="widget" data-key="gates" data-category="Габариты и помощь" data-ac="">
         <button class="player" type="button" disabled aria-pressed="false" aria-label="Play or pause demo · Gates">
@@ -189,7 +256,7 @@
           <video data-src="./media/widgets/en-gates.mp4" muted loop playsinline preload="none" aria-hidden="true"></video>
           <span class="play-icon" aria-hidden="true"></span>
         </button>
-        <div class="widget-text"><h3>Gates</h3><p>Use two marks to judge whether the car will fit through a gap.</p></div>
+        <div class="widget-text"><span class="pages">Windows</span><h3>Gates</h3><p>Use two marks to judge whether the car will fit through a gap.</p></div>
       </li>
 <li class="widget" data-key="markers" data-category="Габариты и помощь" data-ac="">
         <button class="player" type="button" disabled aria-pressed="false" aria-label="Play or pause demo · Free markers">
@@ -197,7 +264,7 @@
           <video data-src="./media/widgets/en-markers.mp4" muted loop playsinline preload="none" aria-hidden="true"></video>
           <span class="play-icon" aria-hidden="true"></span>
         </button>
-        <div class="widget-text"><h3>Free markers</h3><p>Place points and lines wherever you need a reference.</p></div>
+        <div class="widget-text"><span class="pages">Windows</span><h3>Free markers</h3><p>Place points and lines wherever you need a reference.</p></div>
       </li>
 <li class="widget" data-key="speed" data-category="Управление" data-ac="">
         <button class="player" type="button" disabled aria-pressed="false" aria-label="Play or pause demo · Speed">
@@ -487,6 +554,118 @@
         </button>
         <div class="widget-text"><h3>Rival gaps</h3><p>Gaps to the cars ahead and behind in seconds. The bars fill up to the selected range.</p></div>
       </li>
+<li class="widget" data-key="relative" data-category="Гонка" data-ac="./media/widgets/en-ac-relative">
+        <button class="player" type="button" disabled aria-pressed="false" aria-label="Play or pause demo · Relative">
+          <img src="./media/widgets/en-relative.jpg" width="400" height="232" loading="lazy" alt="" decoding="async">
+          <video data-src="./media/widgets/en-relative.mp4" muted loop playsinline preload="none" aria-hidden="true"></video>
+          <span class="play-icon" aria-hidden="true"></span>
+        </button>
+        <div class="widget-text"><h3>Relative</h3><p>Cars nearby on track with time and lap gaps. Positive means ahead, negative means behind.</p></div>
+      </li>
+<li class="widget" data-key="battle" data-category="Гонка" data-ac="./media/widgets/en-ac-battle">
+        <button class="player" type="button" disabled aria-pressed="false" aria-label="Play or pause demo · Battle">
+          <img src="./media/widgets/en-battle.jpg" width="400" height="232" loading="lazy" alt="" decoding="async">
+          <video data-src="./media/widgets/en-battle.mp4" muted loop playsinline preload="none" aria-hidden="true"></video>
+          <span class="play-icon" aria-hidden="true"></span>
+        </button>
+        <div class="widget-text"><h3>Battle</h3><p>Compare pace with a selected driver. Green means you are faster.</p></div>
+      </li>
+<li class="widget" data-key="track-info" data-category="Гонка" data-ac="">
+        <button class="player" type="button" disabled aria-pressed="false" aria-label="Play or pause demo · Track Info">
+          <img src="./media/widgets/en-track-info.jpg" width="400" height="232" loading="lazy" alt="" decoding="async">
+          <video data-src="./media/widgets/en-track-info.mp4" muted loop playsinline preload="none" aria-hidden="true"></video>
+          <span class="play-icon" aria-hidden="true"></span>
+        </button>
+        <div class="widget-text"><h3>Track Info</h3><p>Circuit name and length, sector, lap progress and distance to the finish line.</p></div>
+      </li>
+<li class="widget" data-key="session-info" data-category="Гонка" data-ac="">
+        <button class="player" type="button" disabled aria-pressed="false" aria-label="Play or pause demo · Session Info">
+          <img src="./media/widgets/en-session-info.jpg" width="400" height="232" loading="lazy" alt="" decoding="async">
+          <video data-src="./media/widgets/en-session-info.mp4" muted loop playsinline preload="none" aria-hidden="true"></video>
+          <span class="play-icon" aria-hidden="true"></span>
+        </button>
+        <div class="widget-text"><h3>Session Info</h3><p>Session type, countdown, current and remaining laps, position and session best.</p></div>
+      </li>
+<li class="widget" data-key="race-strategy" data-category="Топливо и условия" data-ac="./media/widgets/en-ac-race-strategy">
+        <button class="player" type="button" disabled aria-pressed="false" aria-label="Play or pause demo · Race Strategy">
+          <img src="./media/widgets/en-race-strategy.jpg" width="400" height="232" loading="lazy" alt="" decoding="async">
+          <video data-src="./media/widgets/en-race-strategy.mp4" muted loop playsinline preload="none" aria-hidden="true"></video>
+          <span class="play-icon" aria-hidden="true"></span>
+        </button>
+        <div class="widget-text"><h3>Race Strategy</h3><p>Estimated fuel to add with a reserve and minimum stops based on tank size and mandatory pit stops.</p></div>
+      </li>
+<li class="widget" data-key="best-sectors" data-category="Темп" data-ac="">
+        <button class="player" type="button" disabled aria-pressed="false" aria-label="Play or pause demo · Personal best sectors">
+          <img src="./media/widgets/en-best-sectors.jpg" width="400" height="232" loading="lazy" alt="" decoding="async">
+          <video data-src="./media/widgets/en-best-sectors.mp4" muted loop playsinline preload="none" aria-hidden="true"></video>
+          <span class="play-icon" aria-hidden="true"></span>
+        </button>
+        <div class="widget-text"><h3>Personal best sectors</h3><p>Personal best splits and theoretical lap from all three sectors.</p></div>
+      </li>
+<li class="widget" data-key="consistency" data-category="Темп" data-ac="">
+        <button class="player" type="button" disabled aria-pressed="false" aria-label="Play or pause demo · Consistency">
+          <img src="./media/widgets/en-consistency.jpg" width="400" height="232" loading="lazy" alt="" decoding="async">
+          <video data-src="./media/widgets/en-consistency.mp4" muted loop playsinline preload="none" aria-hidden="true"></video>
+          <span class="play-icon" aria-hidden="true"></span>
+        </button>
+        <div class="widget-text"><h3>Consistency</h3><p>Time variation across valid laps. Lower is more consistent.</p></div>
+      </li>
+<li class="widget" data-key="position-change" data-category="Гонка" data-ac="">
+        <button class="player" type="button" disabled aria-pressed="false" aria-label="Play or pause demo · Position change">
+          <img src="./media/widgets/en-position-change.jpg" width="400" height="232" loading="lazy" alt="" decoding="async">
+          <video data-src="./media/widgets/en-position-change.mp4" muted loop playsinline preload="none" aria-hidden="true"></video>
+          <span class="play-icon" aria-hidden="true"></span>
+        </button>
+        <div class="widget-text"><h3>Position change</h3><p>Places gained or lost since tracking started.</p></div>
+      </li>
+<li class="widget" data-key="race-pace" data-category="Темп" data-ac="">
+        <button class="player" type="button" disabled aria-pressed="false" aria-label="Play or pause demo · Recent pace">
+          <img src="./media/widgets/en-race-pace.jpg" width="400" height="232" loading="lazy" alt="" decoding="async">
+          <video data-src="./media/widgets/en-race-pace.mp4" muted loop playsinline preload="none" aria-hidden="true"></video>
+          <span class="play-icon" aria-hidden="true"></span>
+        </button>
+        <div class="widget-text"><h3>Recent pace</h3><p>Average pace over recent valid laps and gap to your personal best. Requires two laps or more.</p></div>
+      </li>
+<li class="widget" data-key="tyre-monitor" data-category="Состояние машины" data-ac="">
+        <button class="player" type="button" disabled aria-pressed="false" aria-label="Play or pause demo · Tyre monitor">
+          <img src="./media/widgets/en-tyre-monitor.jpg" width="400" height="232" loading="lazy" alt="" decoding="async">
+          <video data-src="./media/widgets/en-tyre-monitor.mp4" muted loop playsinline preload="none" aria-hidden="true"></video>
+          <span class="play-icon" aria-hidden="true"></span>
+        </button>
+        <div class="widget-text"><h3>Tyre monitor</h3><p>Pressure and core temperature for each tyre. Blue indicates low readings and red indicates high readings.</p></div>
+      </li>
+<li class="widget" data-key="fuel-per-lap" data-category="Топливо и условия" data-ac="">
+        <button class="player" type="button" disabled aria-pressed="false" aria-label="Play or pause demo · Lap consumption">
+          <img src="./media/widgets/en-fuel-per-lap.jpg" width="400" height="232" loading="lazy" alt="" decoding="async">
+          <video data-src="./media/widgets/en-fuel-per-lap.mp4" muted loop playsinline preload="none" aria-hidden="true"></video>
+          <span class="play-icon" aria-hidden="true"></span>
+        </button>
+        <div class="widget-text"><h3>Lap consumption</h3><p>Choose average fuel consumption or actual fuel used on the last complete lap.</p></div>
+      </li>
+<li class="widget" data-key="stint-time" data-category="Гонка" data-ac="">
+        <button class="player" type="button" disabled aria-pressed="false" aria-label="Play or pause demo · Stint time">
+          <img src="./media/widgets/en-stint-time.jpg" width="400" height="232" loading="lazy" alt="" decoding="async">
+          <video data-src="./media/widgets/en-stint-time.mp4" muted loop playsinline preload="none" aria-hidden="true"></video>
+          <span class="play-icon" aria-hidden="true"></span>
+        </button>
+        <div class="widget-text"><h3>Stint time</h3><p>Elapsed time on the current stint.</p></div>
+      </li>
+<li class="widget" data-key="pit-time" data-category="Гонка" data-ac="">
+        <button class="player" type="button" disabled aria-pressed="false" aria-label="Play or pause demo · Pit time">
+          <img src="./media/widgets/en-pit-time.jpg" width="400" height="232" loading="lazy" alt="" decoding="async">
+          <video data-src="./media/widgets/en-pit-time.mp4" muted loop playsinline preload="none" aria-hidden="true"></video>
+          <span class="play-icon" aria-hidden="true"></span>
+        </button>
+        <div class="widget-text"><h3>Pit time</h3><p>Duration of the current or most recent trip through the pit lane.</p></div>
+      </li>
+<li class="widget" data-key="lap-comparison" data-category="Темп" data-ac="">
+        <button class="player" type="button" disabled aria-pressed="false" aria-label="Play or pause demo · Last vs best">
+          <img src="./media/widgets/en-lap-comparison.jpg" width="400" height="232" loading="lazy" alt="" decoding="async">
+          <video data-src="./media/widgets/en-lap-comparison.mp4" muted loop playsinline preload="none" aria-hidden="true"></video>
+          <span class="play-icon" aria-hidden="true"></span>
+        </button>
+        <div class="widget-text"><h3>Last vs best</h3><p>Last lap compared with your personal best or the session best.</p></div>
+      </li>
 <li class="widget" data-key="dash-gt-elite" data-category="Панели" data-ac="./media/widgets/en-ac-dash-gt-elite">
         <button class="player" type="button" disabled aria-pressed="false" aria-label="Play or pause demo · GT Elite">
           <img src="./media/widgets/en-dash-gt-elite.jpg" width="400" height="232" loading="lazy" alt="" decoding="async">
@@ -684,12 +863,22 @@
     <section id="start"><div class="wrap">
       <h2>Quick start</h2>
       <div class="setup">
-        <ol class="steps"><li><h3>Install Ovelair</h3><p>Run the Windows x64 installer. The editor requires Microsoft Edge WebView2 Runtime.</p></li><li><h3>Build a layout</h3><p>Pick a template in Dashboards. Add a radar and a delta timer, then save your layout. Try it in demo mode before driving.</p></li><li><h3>Head out on track</h3><p>Run one game at a time in windowed or borderless mode. Enter a session. Use Ctrl+Shift+F10 to edit over the game and Ctrl+Shift+F9 to toggle the HUD.</p></li></ol>
+        <ol class="steps"><li><h3>Install Ovelair</h3><p>Close any previous version from the tray. Check the unsigned Windows x64 installer against the published SHA-256 checksum, then run it. The editor requires Microsoft Edge WebView2 Runtime.</p></li><li><h3>Build a layout</h3><p>Pick a template in Dashboards. Add a radar and a delta timer, then save your layout. Try it in demo mode before driving.</p></li><li><h3>Head out on track</h3><p>Run one game at a time in windowed or borderless mode. Enter a session. Use Ctrl+Shift+F10 to edit over the game and Ctrl+Shift+F9 to toggle the HUD.</p></li></ol>
         <a href="./media/en-workspace.jpg"><img src="./media/en-workspace.jpg" width="1120" height="750" alt="Ovelair editor with an Apex GT dashboard, radar, track map and fuel plan" loading="lazy"></a>
       </div>
-      <aside><h3>Module for the original Assetto Corsa</h3><p>For radar, gaps, opponents on the map and lap validity, copy the Ovelair folder from assetto-corsa/apps/python in the installation directory to assettocorsa/apps/python in the game directory. Enable Ovelair in Options → General → UI Modules and start a new session.</p>
-        <a href="https://github.com/mr-lexus/Ovelair/tree/main/assetto-corsa/apps/python/Ovelair">View the module on GitHub ↗</a></aside>
-      <div class="faq"><div><h2>Tips and answers</h2><a href="https://github.com/mr-lexus/Ovelair#readme">User guide ↗</a></div><div><details><summary>Do I need a module for Competizione?</summary><p>No. The desktop app is all you need for ACC. The main instruments in the original Assetto Corsa also work out of the box. Check UDP and the Ovelair module under Diagnostics in Settings.</p></details><details><summary>How do I switch pages from my wheel?</summary><p>Nine dashboards each have five pages. Start with the overview and cycle through chassis, brakes, tyres and fuel. Use PageUp and PageDown or assign wheel buttons in Settings.</p></details><details><summary>What do the steering warning lights mean?</summary><p>They light up when steering force drops in a loaded turn, the front tyres slip more than the rears and the car responds poorly to steering. This experimental estimate uses the game’s force feedback signal. Start at the default 25% threshold and compare it with what you feel as you unwind the wheel.</p></details><details><summary>Why is the HUD hidden?</summary><p>Check that the session is active and the game is in focus. Use one monitor in windowed or borderless mode. Close the editor and press Ctrl+Shift+F9 if the HUD is hidden.</p></details><details><summary>When will I see the track map?</summary><p>Complete a valid lap after connecting, without entering the pits. In the original AC, fuel estimates also require a full lap with fuel consumption enabled.</p></details><details><summary>How do I calibrate the guides?</summary><p>Stop on a straight. Set your usual camera position and field of view. Open the in-game editor, choose Calibration and align the guides with the edges of your car.</p></details></div></div>
+      <aside><h3>Standings and rival data</h3><p>In Settings → Game setup, review the detected games and click Set up. For the original Assetto Corsa, enable Ovelair in Options → General → UI Modules and start a new session. For Competizione, restart the game after changing the Broadcasting settings.</p>
+        <a href="https://github.com/mr-lexus/Ovelair/tree/main/assetto-corsa/apps/python/Ovelair">View the Assetto Corsa module on GitHub ↗</a></aside>
+      <section id="android" class="setup">
+        <div>
+          <p class="kicker">Android 8+ · v0.2.0</p>
+          <h2>Ovelair Mobile</h2>
+          <p>Choose from 96 widgets and dashboards. Start with Instruments for RPM, speed and gear. Put Timing on a second screen for the leaderboard and lap history. Edit each layout on the device or PC. Android draws the HUD locally from telemetry sent by the Windows app.</p>
+          <p>Install the APK and turn on Mobile devices on your PC. On the same Wi-Fi network, scan the QR code in Ovelair Mobile. Check that the codes match before you approve the connection. USB tethering and Bluetooth Classic also work.</p>
+          <a href="https://github.com/mr-lexus/Ovelair/blob/main/docs/android.md">Connection and layout guide (Russian) ↗</a>
+        </div>
+        <a href="./media/en-mobile.png"><img src="./media/en-mobile.png" width="1280" height="720" alt="Full-screen race dashboard in Ovelair Mobile for Android" loading="lazy"></a>
+      </section>
+      <div class="faq"><div><h2>Tips and answers</h2><a href="https://github.com/mr-lexus/Ovelair#readme">User guide ↗</a></div><div><details><summary>How do I switch pages from my wheel?</summary><p>Nine dashboards each have five pages. Use PageUp and PageDown or assign wheel buttons in Settings. Target a single dashboard, a screen or a group of devices. You can also swipe on Android.</p></details><details><summary>Can I use several phones?</summary><p>Yes. Give each screen its own layout or link multiple screens to a shared template. Local changes such as moving the weather widget stay in place when you update other settings in the template.</p></details><details><summary>Can I upgrade from a test APK?</summary><p>The public APK uses a different signing key. Uninstalling the test app deletes local drafts. First, save your layouts to the PC and check them there. Keep the existing display on the PC. Remove the test app from your phone, install the public APK and pair with the same PC. Select your previous display under “Use display” on the PC. Verify both codes before clicking “Codes match”.</p></details><details><summary>Does Ovelair run on Linux?</summary><p>There is no native Linux build. Live telemetry requires Ovelair on Windows x64. You can try the Android demos without a PC.</p></details><details><summary>What do the steering warning lights mean?</summary><p>They light up when steering force drops in a loaded turn, the front tyres slip more than the rears and the car responds poorly to steering. This experimental estimate uses the game’s force feedback signal. Start at the default 25% threshold and compare it with what you feel as you unwind the wheel.</p></details><details><summary>Why is the HUD hidden?</summary><p>Check that the session is active and the game is in focus. Use one monitor in windowed or borderless mode. Close the editor and press Ctrl+Shift+F9 if the HUD is hidden.</p></details><details><summary>When will I see the track map?</summary><p>Complete a valid lap after connecting, without entering the pits. In the original AC, fuel estimates also require a full lap with fuel consumption enabled.</p></details><details><summary>How do I calibrate the guides?</summary><p>Stop on a straight. Set your usual camera position and field of view. Open the in-game editor, choose Calibration and align the guides with the edges of your car.</p></details></div></div>
     </div></section>
   </main>
   <footer><div class="wrap bar"><a class="wordmark" href="#top"><img src="./media/mark.png" width="32" height="32" alt="">Ovelair</a>

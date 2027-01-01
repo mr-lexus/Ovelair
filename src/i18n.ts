@@ -1,9 +1,10 @@
-import { ref } from 'vue'
+import { ref, type InjectionKey, type Ref } from 'vue'
 import english from './locales.en.json'
 
 export type Locale = 'ru' | 'en'
 export const browserLocale: Locale = navigator.language.toLowerCase().startsWith('ru') ? 'ru' : 'en'
 export const locale = ref<Locale>(browserLocale)
+export const hudLanguage: InjectionKey<Readonly<Ref<Locale>>> = Symbol('hudLanguage')
 const messages: Record<string, string> = english
 
 export function vt(message?: string): string {

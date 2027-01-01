@@ -4,6 +4,7 @@ use crate::{
     },
     signals::{Counter, Lights, Phase, decode_physics, decode_status},
 };
+pub use acc_data::race::{Subscription as RaceSubscription, leaderboard_status};
 use acc_data::{Metrics, PHYSICS_END, PageView};
 use serde::Serialize;
 use spatial::{LapPath, Point3};
@@ -43,6 +44,35 @@ pub struct Snapshot {
     #[serde(skip)]
     pub track_path: Option<TrackPath>,
 }
+impl Snapshot {
+    #[cfg(test)]
+    pub fn add_test_grid(&mut self) {
+        if let Some(data) = self.sample.as_mut() {
+            data.race = Some(acc_data::race::Packet::test_grid());
+        }
+    }
+
+    // The full classification may contain 128 drivers. Move it between frames
+    // until the slower sampler publishes a new immutable packet.
+    pub fn hud_sample(&self, out: &mut serde_json::Value) -> Result<(), String> {
+        let Some(data) = &self.sample else {
+            *out = serde_json::Value::Null;
+            return Ok(());
+        };
+        if let Some(packet) = &data.race
+            && out["race"]["sequence"].as_u64() == Some(packet.sequence())
+        {
+            let mut fast = data.clone();
+            fast.race = None;
+            let mut frame = serde_json::to_value(fast).map_err(|e| e.to_string())?;
+            frame["race"] = out["race"].take();
+            *out = frame;
+        } else {
+            *out = serde_json::to_value(data).map_err(|e| e.to_string())?;
+        }
+        Ok(())
+    }
+}
 #[derive(Default)]
 pub struct Feed {
     physics: Counter,
@@ -63,6 +93,9 @@ pub struct Feed {
     last_lap: Option<i32>,
     epoch: u64,
     metrics: Metrics,
+    info: acc_data::race::Info,
+    race: acc_data::race::State,
+    broadcast: Option<acc_data::broadcast::Listener>,
     ac: acc_data::ac::State,
     turn: acc_data::Turn,
     physics_ms: Option<u64>,
@@ -72,6 +105,27 @@ pub struct Feed {
     path: LapPath,
 }
 impl Feed {
+    #[cfg(test)]
+    pub fn mobile_test_sample(&mut self, now: u64) -> Snapshot {
+        let mut physics = [0; PHYSICS_END];
+        let mut graphics = [0; GRAPHICS_SIZE];
+        graphics[..4].copy_from_slice(&(now as u32).to_le_bytes());
+        graphics[4] = 2;
+        graphics[132..136].copy_from_slice(&40i32.to_le_bytes());
+        graphics[136..140].copy_from_slice(&11i32.to_le_bytes());
+        graphics[148..152].copy_from_slice(&89_810i32.to_le_bytes());
+        graphics[152..156].copy_from_slice(&900_000f32.to_le_bytes());
+        physics[..4].copy_from_slice(&(now as u32).to_le_bytes());
+        physics[16] = 5;
+        physics[20..24].copy_from_slice(&(5000 + now as u32 % 2000).to_le_bytes());
+        physics[28..32].copy_from_slice(&(120. + (now % 9000) as f32 * 0.01).to_le_bytes());
+        self.max_rpm = Some(8200);
+        self.car = "demo_gt3".into();
+        self.read_graphics(&graphics, Layout::AccExtended, true, now);
+        self.read_physics(&physics, Layout::AccExtended, true, now);
+        self.snapshot(now)
+    }
+
     fn graphics(&mut self, id: u32, state: Phase, now: u64) -> bool {
         let old_seen = self.graphics.seen;
         let changed = self.graphics.track(id, now);
@@ -90,6 +144,8 @@ impl Feed {
     }
 
     fn clear_live(&mut self) {
+        self.broadcast = None;
+        self.race.pause();
         if self.live_sample {
             self.ac.clear(false);
         }
@@ -118,6 +174,7 @@ impl Feed {
         self.next_epoch();
         self.clear_live();
         self.ac.clear(true);
+        self.race = Default::default();
         self.path = LapPath::default();
         self.session = None;
         self.last_lap = None;
@@ -237,12 +294,34 @@ impl Feed {
         }
         self.graphics_ms = Some(now);
 
+        let pit = if original {
+            page.ac_player_in_pit()
+        } else {
+            page.player_in_pit()
+        };
         let eligible = if original {
             self.ac.graphics(&mut self.metrics, &page, new_lap);
-            self.metrics.valid_lap != Some(false) && page.ac_player_in_pit() == Some(false)
+            self.metrics.valid_lap != Some(false) && pit == Some(false)
         } else {
-            self.metrics.valid_lap == Some(true) && page.player_in_pit() == Some(false)
+            self.metrics.valid_lap == Some(true) && pit == Some(false)
         };
+        self.race.observe(
+            &mut self.metrics,
+            &self.info,
+            &page,
+            pit,
+            now,
+            |player_id, race| {
+                if original {
+                    self.ac.board(page.integer(136, 1..=250), race)
+                } else {
+                    self.broadcast
+                        .as_ref()
+                        .map(|b| b.board(player_id, race, now))
+                        .unwrap_or_default()
+                }
+            },
+        );
         if !eligible {
             self.path.cancel_recording();
         }
@@ -363,6 +442,11 @@ impl GameSource {
         if self.layout == Some(Layout::AssettoCorsa) && self.feed.live_sample {
             self.feed.ac.poll(now);
         }
+        if self.layout == Some(Layout::AccExtended) && self.feed.live_sample {
+            self.feed
+                .broadcast
+                .get_or_insert_with(acc_data::broadcast::Listener::start);
+        }
         self.poll_pages(now);
     }
 
@@ -409,6 +493,11 @@ impl GameSource {
                 self.layout = Some(layout);
                 self.feed.car = car;
                 self.feed.track = track;
+                self.feed.info = acc_data::race::Info::read(
+                    &raw,
+                    layout == Layout::AssettoCorsa,
+                    &self.feed.track,
+                );
                 self.feed.max_rpm = PageView(&raw).integer(412, 1_000..=20_000);
                 if layout == Layout::AssettoCorsa {
                     self.feed.ac.read_static(&PageView(&raw));

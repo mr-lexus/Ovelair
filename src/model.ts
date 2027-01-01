@@ -1,10 +1,14 @@
 import type { Locale } from './i18n'
-import { validPageBindings, type PageBindings } from './page-bindings'
+import { defaultPageBindings, validPageBindings, type PageBindings } from './page-bindings'
+import { validPageRoutes, type PageRoute } from './page-routes'
 import { addons, type Options } from './widgets/addons'
 import { validateWidgetOptions } from './widgets/catalog'
 import { isDashboard, validDashboard, type Dashboard } from './widgets/dashboard'
 import { defaultUnits, type Metrics, type TrackPath, type Units } from './widgets/telemetry-types'
 export type Point = { x: number; y: number }
+export type Size = { width: number; height: number }
+export const minWidgetScale = .05
+export const maxWidgetScale = 64
 export type Signal = 'tcActive' | 'absActive'
 export type Lamp = {
   signal: Signal
@@ -35,6 +39,8 @@ export type Extra = {
   dashboard?: Dashboard
   enabled?: boolean
   scale?: number
+  frame?: Size
+  locked?: boolean
   opacity?: number
   accent?: string
 }
@@ -64,6 +70,8 @@ export type Layout = {
   extras?: Extra[]
   guideMode: GuidePreset | 'car-view'
   assistEnabled?: boolean
+  edgeToEdge?: boolean
+  protectCutout?: boolean
 }
 export type Config = {
   version: 2
@@ -71,6 +79,7 @@ export type Config = {
   shortcut: string
   visibilityShortcut: string
   pageBindings?: PageBindings
+  pageRoutes?: PageRoute[]
   hudEnabled: boolean
   units: Units
   activeLayoutId: string
@@ -95,6 +104,7 @@ export type Telemetry = {
 }
 export type Frame = {
   pageOffset: number
+  pageOffsets?: Record<string, number>
   telemetry: Telemetry
   editing: boolean
   demo: boolean
@@ -328,6 +338,7 @@ export function move(
   by: Point,
   handle: 'body' | 'at' | 'end' = 'body',
 ) {
+  if (w.type === 'extra' && w.locked) return
   if (w.type === 'guide' && handle !== 'body') {
     const p = handle === 'at' ? w.at : w.end
     if (p) {
@@ -352,6 +363,7 @@ function safeKey(name: string) {
 }
 const finite = (n: unknown, min: number, max: number) =>
   typeof n === 'number' && Number.isFinite(n) && n >= min && n <= max
+const fraction = (n: number) => finite(n, 0, 1) && n > 0
 const color = (s: unknown) => typeof s === 'string' && /^#[0-9a-f]{6}$/i.test(s)
 const pt = (p: Point) => p && finite(p.x, 0, 1) && finite(p.y, 0, 1)
 function visibilityShortcutFor(shortcut: string) {
@@ -413,6 +425,7 @@ export function parseConfig(raw: unknown): Config {
       typeof c.shortcut !== 'string' ||
       typeof c.visibilityShortcut !== 'string' ||
       (c.pageBindings !== undefined && !validPageBindings(c.pageBindings)) ||
+      (c.pageRoutes !== undefined && !validPageRoutes(c.pageRoutes, c.pageBindings ?? defaultPageBindings, c.shortcut, c.visibilityShortcut)) ||
       typeof c.hudEnabled !== 'boolean' ||
       !['kmh', 'mph'].includes(c.units?.speed) ||
       !['psi', 'kpa'].includes(c.units?.pressure) ||
@@ -485,6 +498,8 @@ function validateLayout(layout: Layout) {
     (layout.theme !== undefined && layout.theme !== 'classic' && layout.theme !== 'gt90') ||
     (layout.guideMode !== 'car-view' && !Object.hasOwn(guidePresets, layout.guideMode)) ||
     (layout.assistEnabled !== undefined && typeof layout.assistEnabled !== 'boolean') ||
+    (layout.edgeToEdge !== undefined && typeof layout.edgeToEdge !== 'boolean') ||
+    (layout.protectCutout !== undefined && typeof layout.protectCutout !== 'boolean') ||
     (layout.extras !== undefined && !Array.isArray(layout.extras))
   ) throw 0
   if (layout.assistPositions !== undefined &&
@@ -513,7 +528,9 @@ function validateLayout(layout: Layout) {
       typeof w.key !== 'string' || !w.options || Array.isArray(w.options) ||
       typeof w.options !== 'object' ||
       (w.enabled !== undefined && typeof w.enabled !== 'boolean') ||
-      (w.scale !== undefined && !finite(w.scale, 0.5, 2)) ||
+      (w.locked !== undefined && typeof w.locked !== 'boolean') ||
+      (w.scale !== undefined && !finite(w.scale, minWidgetScale, maxWidgetScale)) ||
+      (w.frame !== undefined && (!w.frame || !fraction(w.frame.width) || !fraction(w.frame.height))) ||
       (w.opacity !== undefined && !finite(w.opacity, 0.15, 1)) ||
       (w.accent !== undefined && !color(w.accent))) throw 0
     const definition = addons.get(w.key)

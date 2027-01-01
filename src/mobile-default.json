@@ -1,0 +1,30 @@
+{
+  "version": 1,
+  "locale": "ru",
+  "units": { "speed": "kmh", "temperature": "c", "pressure": "psi" },
+  "activeLayoutId": "default",
+  "layouts": {
+    "default": {
+      "name": "Приборы",
+      "theme": "gt90",
+      "guideMode": "off",
+      "assistEnabled": false,
+      "widgets": [
+        {
+          "type": "assist",
+          "id": "assists",
+          "at": { "x": 0.5, "y": 0.78 },
+          "lamps": [
+            { "signal": "tcActive", "color": "#c7f464", "size": 36, "idle": false },
+            { "signal": "absActive", "color": "#ffb761", "size": 36, "idle": false }
+          ]
+        }
+      ],
+      "extras": [
+        { "type": "extra", "id": "rpm", "key": "rpm", "at": { "x": 0.5, "y": 0 }, "frame": { "width": 1, "height": 0.47 }, "options": { "showTitle": false, "showAssists": true, "shiftAt": 96 } },
+        { "type": "extra", "id": "speed", "key": "speed", "at": { "x": 0, "y": 1 }, "frame": { "width": 0.6, "height": 0.515 }, "options": { "showTitle": false } },
+        { "type": "extra", "id": "gear", "key": "gear", "at": { "x": 1, "y": 1 }, "frame": { "width": 0.392, "height": 0.515 }, "options": { "showTitle": false } }
+      ]
+    }
+  }
+}

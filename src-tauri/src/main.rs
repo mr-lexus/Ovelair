@@ -1,6 +1,8 @@
 #![cfg_attr(not(debug_assertions), windows_subsystem = "windows")]
 mod config;
 mod driving_hud;
+mod game_setup;
+mod mobile;
 mod page_input;
 mod platform;
 mod runtime;
@@ -139,9 +141,7 @@ fn commit_profile(app: &AppHandle, config: Value, revision: u64) -> Result<Saved
     if wanted[EDIT] == wanted[VISIBILITY] {
         return Err("У редактора и показа HUD должны быть разные горячие клавиши.".into());
     }
-    if let Some(bindings) = config.get("pageBindings") {
-        page_input::validate(bindings, &wanted)?;
-    }
+    page_input::validate_config(&config, &wanted)?;
     let shared = app.state::<Shared>();
     let before = shared.lock().unwrap().shortcuts;
     let configured = configured_keys(previous.config.as_ref()).map(|key| key.parse().ok());
@@ -438,7 +438,9 @@ fn main() {
                     _ => {}
                 })
                 .build(app)?;
-            runtime::start(app.handle(), shared)?;
+            let samples = runtime::Samples::default();
+            runtime::start(app.handle(), shared, samples.clone())?;
+            mobile::start(app.handle(), profile_dir, samples, use_russian(profile));
             if !std::env::args_os().any(|a| a == "--tray") {
                 show_main(app.handle());
             }
@@ -457,10 +459,25 @@ fn main() {
         .invoke_handler(tauri::generate_handler![
             subscribe,
             page_input::turn_dashboard,
+            page_input::press_page_key,
+            game_setup::game_setup_status,
+            game_setup::setup_games,
+            game_setup::select_game_folder,
             page_input::capture_button,
             page_input::cancel_capture,
             get_system_locale,
             get_config,
+            mobile::get_mobile_profile,
+            mobile::save_mobile_profile,
+            mobile::preview_mobile_profile,
+            mobile::get_mobile_status,
+            mobile::set_mobile_enabled,
+            mobile::approve_mobile,
+            mobile::revoke_mobile,
+            mobile::turn_mobile_page,
+            mobile::rename_mobile,
+            mobile::distribute_mobile_layout,
+            mobile::manage_mobile_link,
             get_track_path,
             save_config,
             get_autostart,

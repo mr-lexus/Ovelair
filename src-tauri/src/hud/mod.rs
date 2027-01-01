@@ -1,7 +1,17 @@
 mod addons;
+mod geometry;
+mod palette;
+#[cfg(feature = "desktop")]
 mod graphics;
+#[cfg(not(feature = "desktop"))]
+#[path = "canvas.rs"]
+mod graphics;
+#[cfg(not(feature = "desktop"))]
+pub mod mobile;
 mod widgets;
+#[cfg(feature = "desktop")]
 use base64::{Engine as _, engine::general_purpose::STANDARD};
+#[cfg(feature = "desktop")]
 pub use graphics::GameSurface;
 
 // Page IDs are stored in user profiles. The overview follows fuel and is displayed first.
@@ -11,7 +21,10 @@ use serde::{Deserialize, Serialize};
 use serde_json::Value;
 use std::collections::{HashMap, VecDeque};
 use std::sync::LazyLock;
-use windows::core::Result as WinResult;
+#[cfg(feature = "desktop")]
+use windows::core::Result as DrawResult;
+#[cfg(not(feature = "desktop"))]
+type DrawResult<T> = Result<T, std::convert::Infallible>;
 
 #[derive(Default, Clone, Copy, Serialize, Deserialize, Debug)]
 pub struct Point {
@@ -33,6 +46,7 @@ pub struct Widget {
     pub dashboard: Option<Dashboard>,
     pub enabled: Option<bool>,
     pub scale: Option<f32>,
+    pub frame: Option<geometry::Frame>,
     pub opacity: Option<f32>,
     pub thickness: Option<f32>,
     pub accent: Value,
@@ -56,7 +70,11 @@ pub struct Cell {
 #[serde(default)]
 pub struct Scene {
     pub widgets: Vec<Widget>,
+    pub mobile: bool,
     pub page_offset: u8,
+    #[serde(rename = "pageOffsets")]
+    pub page_offsets: HashMap<String, u8>,
+    pub safe: [f32; 4],
     pub grid: bool,
     pub editing: bool,
     pub locale: String,
@@ -89,6 +107,10 @@ pub struct Region {
     pub y: f32,
     pub width: f32,
     pub height: f32,
+    #[serde(rename = "baseWidth")]
+    pub base_width: f32,
+    #[serde(rename = "baseHeight")]
+    pub base_height: f32,
     pub at: Point,
     pub end: Option<Point>,
 }
@@ -121,6 +143,10 @@ static APPEARANCE: LazyLock<HashMap<String, Value>> = LazyLock::new(|| {
     serde_json::from_str(include_str!("../../../src/widgets/appearance.json"))
         .expect("appearance settings")
 });
+
+pub fn known_widget(key: &str) -> bool {
+    CATALOG.contains_key(key)
+}
 
 pub fn is_cockpit(key: &str) -> bool {
     CATALOG.get(key).is_some_and(|entry| entry["cockpit"].is_string())
@@ -205,6 +231,16 @@ impl Scene {
         aspect: f64,
         locale: &str,
     ) -> Result<Self, String> {
+        Self::profile_scene(profile, car, aspect, locale, false)
+    }
+
+    fn profile_scene(
+        profile: &Value,
+        car: &str,
+        aspect: f64,
+        locale: &str,
+        editing: bool,
+    ) -> Result<Self, String> {
         let layout = &profile["layouts"][profile["activeLayoutId"].as_str().unwrap_or("")];
         let car = &profile["cars"][car];
         let view = &car["views"][car["active"].as_str().unwrap_or("")];
@@ -218,6 +254,7 @@ impl Scene {
             _ => &Value::Null,
         };
         let mut scene = Self {
+            editing,
             locale: locale.into(),
             theme: layout["theme"].as_str().unwrap_or("classic").into(),
             units: profile["units"].clone(),
@@ -227,7 +264,7 @@ impl Scene {
         let mut extend = |value: &Value| -> Result<(), String> {
             if let Some(list) = value.as_array() {
                 for v in list {
-                    if v["enabled"] != false {
+                    if editing || v["enabled"] != false {
                         scene
                             .widgets
                             .push(serde_json::from_value(v.clone()).map_err(|e| e.to_string())?);
@@ -271,7 +308,7 @@ fn draw(
     data: &Data,
     width: f32,
     height: f32,
-) -> WinResult<Vec<Region>> {
+) -> DrawResult<Vec<Region>> {
     let pos = |v: Point| (v.x * width, v.y * height);
     p.transform(0., 0., 1.);
     if scene.grid {
@@ -303,14 +340,8 @@ fn draw(
         }
         let (ax, ay) = pos(w.at);
         let (bw, bh) = size(scene, w);
-        let scale = w.scale.unwrap_or(1.).clamp(0.5, 2.);
-        let (sw, sh) = (bw * scale, bh * scale);
-        let anchor = if w.kind == "extra" {
-            w.at
-        } else {
-            Point { x: 0.5, y: 0.5 }
-        };
-        let (x, y) = (ax - sw * anchor.x, ay - sh * anchor.y);
+        let geometry::Bounds { x, y, width: sw, height: sh, scale, insets } =
+            geometry::bounds(w, (bw, bh), (width, height), scene.safe);
         p.opacity = if w.enabled == Some(false) {
             0.35
         } else {
@@ -326,6 +357,8 @@ fn draw(
             y,
             width: sw,
             height: sh,
+            base_width: bw,
+            base_height: bh,
             at: Point { x: ax, y: ay },
             end: w.end.map(|v| Point {
                 x: v.x * width,
@@ -430,9 +463,9 @@ fn draw(
                 )?;
             }
             "extra" => {
-                let _group = p.group(bw, bh, p.opacity)?;
+                let _group = p.group(sw / scale, sh / scale, p.opacity)?;
                 p.opacity = 1.;
-                if !widgets::draw(p, scene, w, data, bw, bh)? {
+                if !widgets::draw(p, scene, w, data, sw / scale, sh / scale, insets.map(|n| n / scale))? {
                     continue;
                 }
             }
@@ -442,20 +475,26 @@ fn draw(
     }
     Ok(regions)
 }
+#[cfg(feature = "desktop")]
 pub fn render_preview(mut req: Request) -> Result<Preview, String> {
     if !req.scale.is_finite() || !(0.04..=8.).contains(&req.scale) {
         return Err("Invalid preview scale".into());
     }
     if req.tile {
-        let [w] = req.scene.widgets.as_mut_slice() else {
+        let [w] = req.scene.widgets.as_slice() else {
             return Err("Expected one widget".into());
         };
+        // Resolve relative dimensions and cutout overlap against the whole screen once.
+        let rect = geometry::bounds(w, size(&req.scene, w),
+            (req.width as f32 / req.scale, req.height as f32 / req.scale), req.scene.safe);
+        req.width = (rect.width * req.scale).ceil() as u32;
+        req.height = (rect.height * req.scale).ceil() as u32;
+        let w = &mut req.scene.widgets[0];
         w.at = Point { x: 0.5, y: 0.5 };
-        let w = &req.scene.widgets[0];
-        let (width, height) = size(&req.scene, w);
-        let scale = w.scale.unwrap_or(1.);
-        req.width = (width * scale * req.scale).ceil() as u32;
-        req.height = (height * scale * req.scale).ceil() as u32;
+        if w.kind == "extra" {
+            w.frame = Some(geometry::Frame { width: 1., height: 1. });
+            req.scene.safe = rect.insets;
+        }
     }
     if req.width == 0
         || req.height == 0
@@ -486,5 +525,5 @@ pub fn render_preview(mut req: Request) -> Result<Preview, String> {
     })
 }
 
-#[cfg(test)]
+#[cfg(all(test, feature = "desktop"))]
 mod tests;

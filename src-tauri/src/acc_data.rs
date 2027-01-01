@@ -4,6 +4,10 @@ use std::ops::RangeInclusive;
 
 #[path = "ac.rs"]
 pub(super) mod ac;
+#[path = "race.rs"]
+pub(super) mod race;
+#[path = "broadcast.rs"]
+pub(super) mod broadcast;
 #[path = "steering.rs"]
 pub(super) mod steering;
 pub(super) use steering::Turn;
@@ -13,6 +17,8 @@ pub const PHYSICS_END: usize = 772;
 #[derive(Clone, Debug, Default, PartialEq, Serialize)]
 #[serde(rename_all = "camelCase")]
 pub struct Metrics {
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub(super) race: Option<race::Packet>,
     #[serde(skip_serializing_if = "Option::is_none")]
     ac: Option<ac::Details>,
     suspension_mm: Option<[Option<f32>; 4]>,
@@ -68,6 +74,56 @@ pub struct Metrics {
 }
 
 const LAP_TIME_LIMIT: i32 = 3_600_000;
+
+impl Metrics {
+    // Omitted keys keep their previous values on Android. Explicit nulls clear
+    // unavailable signals. Move the spatial lists out before encoding slow data.
+    pub fn mobile_sample(
+        mut self, instruments: bool, controls: bool, slow: bool, radar: bool, map: bool,
+        race: Option<&race::Subscription>,
+    ) -> serde_json::Value {
+        use serde_json::json;
+        let packet = self.race.take();
+        if !radar {
+            self.radar = None;
+        }
+        if !map {
+            self.cars = None;
+        }
+        let mut sample = if slow {
+            let mut result = json!(self);
+            let fields = result.as_object_mut().unwrap();
+            if !map { fields.remove("cars"); }
+            if !radar { fields.remove("radar"); }
+            result
+        } else {
+            json!({})
+        };
+        if let Some(fields) = race {
+            sample["race"] = packet.map_or(serde_json::Value::Null, |v| v.selected(fields));
+        }
+        if slow {
+            return sample;
+        }
+        if instruments {
+            sample["speedKmh"] = json!(self.speed_kmh);
+            sample["gear"] = json!(self.gear);
+            sample["rpm"] = json!(self.rpm);
+            sample["maxRpm"] = json!(self.max_rpm);
+        }
+        if controls {
+            sample["brake"] = json!(self.brake);
+            sample["throttle"] = json!(self.throttle);
+            sample["clutch"] = json!(self.clutch);
+            sample["steering"] = json!(self.steering);
+            sample["excessSteeringPct"] = json!(self.excess_steering_pct);
+        }
+        if radar { sample["radar"] = json!(self.radar); }
+        if map { sample["cars"] = json!(self.cars); }
+        sample
+    }
+}
+
 const FLAGS: [&str; 9] = [
     "Нет флага",
     "Синий флаг",

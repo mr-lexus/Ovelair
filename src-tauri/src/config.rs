@@ -127,6 +127,9 @@ fn widget_id(v: &Value) -> Option<&str> {
 }
 
 fn valid_widgets(layout: &Value) -> bool {
+    if ["edgeToEdge", "protectCutout"].iter().any(|key| layout.get(key).is_some_and(|x| !x.is_boolean())) {
+        return false;
+    }
     let Some(widgets) = layout["widgets"].as_array() else {
         return false;
     };
@@ -169,7 +172,13 @@ fn valid_widgets(layout: &Value) -> bool {
                         && w["options"].get("absBorder").is_none_or(Value::is_boolean)
                         && w["options"].get("shiftAt").is_none_or(|v| v.as_u64().is_some_and(|n| (70..=100).contains(&n)))))
                     && w.get("enabled").is_none_or(Value::is_boolean)
-                    && w.get("scale").is_none_or(|v| between(v, 0.5, 2.0))
+                    && w.get("scale").is_none_or(|v| between(v, 0.05, 64.0))
+                    && w.get("locked").is_none_or(Value::is_boolean)
+                    && w.get("frame").is_none_or(|v| {
+                        ["width", "height"].iter().all(|key| {
+                            v.get(key).and_then(Value::as_f64).is_some_and(|n| n > 0. && n <= 1.)
+                        })
+                    })
                     && w.get("opacity").is_none_or(|v| between(v, 0.15, 1.0))
                     && w.get("accent").is_none_or(color)
                     && w.get("dashboard").is_none_or(|d| {
@@ -268,6 +277,13 @@ fn valid_cars(cars: &Value) -> bool {
 }
 
 fn valid_v2(v: &Value) -> bool {
+    v["visibilityShortcut"].is_string()
+        && crate::page_input::validate_config(v, &[]).is_ok()
+        && v["hudEnabled"].is_boolean()
+        && valid_layouts(v)
+}
+
+pub fn valid_layouts(v: &Value) -> bool {
     let Some(layouts) = v["layouts"].as_object() else {
         return false;
     };
@@ -275,9 +291,6 @@ fn valid_v2(v: &Value) -> bool {
         return false;
     };
     v.get("locale").is_none_or(|locale| matches!(locale.as_str(), Some("ru" | "en")))
-        && v["visibilityShortcut"].is_string()
-        && v.get("pageBindings").is_none_or(|b| crate::page_input::validate(b, &[]).is_ok())
-        && v["hudEnabled"].is_boolean()
         && matches!(v["units"]["speed"].as_str(), Some("kmh" | "mph"))
         && matches!(v["units"]["pressure"].as_str(), Some("psi" | "kpa"))
         && matches!(v["units"]["temperature"].as_str(), Some("c" | "f"))
@@ -364,7 +377,7 @@ fn backup_legacy(dir: &Path, bytes: &[u8]) -> std::io::Result<()> {
     }
     unreachable!()
 }
-fn atomic_write(path: &Path, v: &Value) -> std::io::Result<()> {
+pub fn atomic_write(path: &Path, v: &impl Serialize) -> std::io::Result<()> {
     let dir = path.parent().unwrap();
     fs::create_dir_all(dir)?;
     let mut temp = tempfile::NamedTempFile::new_in(dir)?;
@@ -377,6 +390,28 @@ fn atomic_write(path: &Path, v: &Value) -> std::io::Result<()> {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn validates_responsive_frames_and_preserves_legacy_widgets() {
+        let mut profile = promote_for_visibility(None, DEFAULT_VISIBILITY_KEY);
+        let layout = &mut profile["layouts"]["default"];
+        layout["extras"] = json!([{"type":"extra","id":"weather","key":"conditions",
+            "at":{"x":0.5,"y":0.5},"options":{},"scale":1.25}]);
+        assert!(valid_widgets(layout));
+        layout["edgeToEdge"] = json!(true);
+        layout["protectCutout"] = json!(false);
+        layout["extras"][0]["locked"] = json!(true);
+        layout["extras"][0]["scale"] = json!(4.0);
+        layout["extras"][0]["frame"] = json!({"width":1.0,"height":0.25});
+        assert!(valid_widgets(layout));
+        for value in [json!(0.), json!(-1), json!(1.001), json!("100%"), Value::Null] {
+            layout["extras"][0]["frame"]["width"] = value;
+            assert!(!valid_widgets(layout));
+        }
+        layout["extras"][0]["frame"]["width"] = json!(1.);
+        layout["protectCutout"] = json!("true");
+        assert!(!valid_widgets(layout));
+    }
 
     #[test]
     fn validates_appearance_in_both_standalone_widgets_and_panel_cells() {

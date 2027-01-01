@@ -126,6 +126,51 @@ impl State {
         self.plugin.frame.as_ref().map(|f| &f.spatial)
     }
 
+    pub(in crate::telemetry) fn board(&self, rank: Option<i32>, race: bool) -> super::race::Board {
+        let Some(frame) = &self.plugin.frame else {
+            return Default::default();
+        };
+        let Some(mut rows) = frame.drivers.clone() else {
+            return super::race::Board {
+                status: "legacy",
+                ..Default::default()
+            };
+        };
+        // A zero rank can indicate either the leader or an unavailable result.
+        // Shift only a unique zero-based list consistent with the player's rank.
+        let raw_rank = rows.iter().find(|r| r.id == 0).and_then(|r| r.position);
+        let mut counts = [0; 129];
+        for value in rows.iter().filter_map(|row| row.position) {
+            counts[value as usize] += 1;
+        }
+        let base = i32::from(
+            counts[0] == 1 && rank.zip(raw_rank).is_none_or(|(rank, raw)| rank == raw + 1),
+        );
+        for row in &mut rows {
+            row.position = row
+                .position
+                .filter(|p| counts[*p as usize] == 1)
+                .map(|p| p + base)
+                .filter(|p| (1..=128).contains(p));
+            if row.id == 0 {
+                row.position = rank.or(row.position);
+            }
+        }
+        super::race::intervals(
+            &mut rows,
+            0,
+            &self.plugin.histories,
+            self.plugin.updated,
+            race,
+        );
+        super::race::Board {
+            status: "live",
+            updated: self.plugin.updated,
+            rows,
+            ..Default::default()
+        }
+    }
+
     pub(in crate::telemetry) fn radar(&self, wheels: [Point3; 4]) -> Option<Vec<RadarPoint>> {
         let frame = self.plugin.frame.as_ref()?;
         let cars = frame.spatial.radar_cars(wheels)?;
